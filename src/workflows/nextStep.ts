@@ -2,7 +2,8 @@
  * "Use in…" from the viewer: the next step of the video pipeline for a
  * gallery item, prefilled. A still goes to the LTX image modes (animate,
  * make it talk, first frame), a clip to the x2 video upscale with its
- * prompt, identity LoRA and seed taken from its recipe, and a generated
+ * prompt, identity LoRA and seed taken from its recipe (to the duo upscale
+ * with its prompt and seed only: one LoRA per character), and a generated
  * voice to the talking video as its voice, or back to the voice workflow as
  * the tone clip of the next line (same voice: no conversion needed).
  *
@@ -74,11 +75,20 @@ export function nextStepTargets(image: GalleryImage, recipe: PromptGraph | null)
   const node = recipe
     ? Object.values(recipe).find((n) => LTX_NODES.has(n.class_type))
     : undefined;
+  // A duo render holds one upscale per character: no single LoRA is its own.
+  const duo = recipe != null && Object.values(recipe).some((n) => n.class_type === 'KomfyFaceComposite');
   if (node) {
     const { prompt, lora_name: lora, seed } = node.inputs;
     if (typeof prompt === 'string' && prompt.trim() !== '') values.prompt = prompt;
-    if (typeof lora === 'string' && lora !== 'None') values.lora = lora;
+    if (!duo && typeof lora === 'string' && lora !== 'None') values.lora = lora;
     if (typeof seed === 'number') seeds.seed = seed;
   }
-  return [{ manifestId: 'ltx25-upscale', label: 'viewer.useUpscale', values, seeds }];
+  // Several characters: one LoRA per pass, picked in the form (the take's
+  // own LoRA, if any, belongs to one of them only).
+  const cast: FieldValues = { video: ref };
+  if (values.prompt != null) cast.prompt = values.prompt;
+  return [
+    { manifestId: 'ltx25-upscale', label: 'viewer.useUpscale', values, seeds },
+    { manifestId: 'ltx25-cast-upscale', label: 'viewer.useCastUpscale', values: cast, seeds },
+  ];
 }

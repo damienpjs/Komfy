@@ -92,14 +92,17 @@ function patchedInputKeys(manifest: WorkflowManifest): Set<string> {
   }
   for (const field of manifest.fields) {
     switch (field.kind) {
-      case 'text':
-      case 'seed':
       case 'image':
       case 'audio':
       case 'video':
       case 'mask':
+        add(field.target);
+        break;
+      case 'text':
+      case 'seed':
       case 'model':
         add(field.target);
+        field.extraTargets?.forEach(add);
         break;
       case 'modelSource':
         // Loader inputs the field patches at launch — their frozen literals
@@ -289,7 +292,10 @@ export interface MissingValue {
 
 export interface WorkflowAvailability {
   ok: boolean;
-  /** class_types absent from the server (custom nodes to install). */
+  /**
+   * class_types absent from the server (custom nodes to install), or known
+   * but without the output the graph reads (to update, then restart ComfyUI).
+   */
   missingNodes: string[];
   /** Enum values absent from the server (models, detectors, enum types…). */
   missingValues: MissingValue[];
@@ -308,6 +314,21 @@ export function checkAvailability(
   const missingNodes = requiredClassTypes(manifest).filter(
     (t) => nodeInfo[t] === null,
   );
+  // A node the server knows but that declares no output while the graph reads
+  // one (the LTX upscale before it returned its clip, on a ComfyUI not
+  // restarted since the node changed): the server would reject the prompt.
+  // Reported with the missing nodes, since updating it and restarting ComfyUI
+  // is the fix. Only the empty case: switch nodes (Impact, rgthree) list one
+  // `*` output yet serve any slot.
+  for (const node of Object.values(manifest.graph)) {
+    for (const value of Object.values(node.inputs)) {
+      if (!Array.isArray(value) || typeof value[1] !== 'number') continue;
+      const source = manifest.graph[String(value[0])]?.class_type;
+      if (source == null || missingNodes.includes(source)) continue;
+      const outputs = nodeInfo[source]?.output;
+      if (outputs && outputs.length === 0) missingNodes.push(source);
+    }
+  }
 
   const missingValues: MissingValue[] = [];
   const checkValue = (

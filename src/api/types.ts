@@ -117,6 +117,8 @@ export interface NodeInfo {
   category: string;
   python_module: string;
   output_node: boolean;
+  /** Output types, by slot (a link `[nodeId, slot]` reads one of them). */
+  output?: string[];
 }
 
 /**

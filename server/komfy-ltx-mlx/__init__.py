@@ -24,7 +24,9 @@ a2v_lora.py), with an optional `last_image` end anchor as well. LoRAs:
 `lora_name` plus the optional `extra_loras` JSON list, all fused together.
 `KomfyLTX25UpscaleMLX` upscales a clip x2 (`ic-lora` with the
 Pixel-Spatial-Upscaler IC-LoRA and an optional identity LoRA), the source's
-audio muxed back. Both embed the API graph in the mp4's `prompt` tag.
+audio muxed back, and returns the clip as VIDEO (one upscale per character
+LoRA, then komfy-faces' KomfyFaceComposite). Both embed the API graph in the
+mp4's `prompt` tag.
 
 Character references (optional `ref_1`..`ref_3`): the photos are laid out on
 a reference sheet (reference_sheet.py), looped into a static video at the
@@ -785,6 +787,9 @@ class KomfyLTX25UpscaleMLX:
     shapes stay those of the source, so a lip-synced take stays in sync. The
     source's audio is muxed back without re-encoding. About 38 min for 4.4 s
     at 1024x1536 on an M3 Max with free memory.
+
+    Also returns the upscaled clip as VIDEO, so a multi-character graph can
+    chain one upscale per character LoRA into KomfyFaceComposite.
     """
 
     @classmethod
@@ -818,7 +823,7 @@ class KomfyLTX25UpscaleMLX:
             "hidden": {"komfy_graph": "PROMPT"},
         }
 
-    RETURN_TYPES = ()
+    RETURN_TYPES = ("VIDEO",)
     FUNCTION = "upscale"
     OUTPUT_NODE = True
     CATEGORY = "Komfy/LTX MLX"
@@ -887,7 +892,9 @@ class KomfyLTX25UpscaleMLX:
                 raise RuntimeError(f"ltx-2-mlx exited without writing {raw_out}")
             _finalize(raw_out, out_path, komfy_graph, env, audio_from=source)
             results = [{"filename": stem + ".mp4", "subfolder": subfolder, "type": "output"}]
-            return {"ui": {"images": results, "animated": (True,)}}
+            from comfy_api.input_impl import VideoFromFile
+
+            return {"ui": {"images": results, "animated": (True,)}, "result": (VideoFromFile(out_path),)}
         finally:
             shutil.rmtree(tmpdir, ignore_errors=True)
 

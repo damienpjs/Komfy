@@ -2,8 +2,8 @@
  * The Create catalogue: how the embedded workflows are grouped and named on
  * screen. A UI layer only: manifests, ids, presets, remix and field prefs all
  * stay per manifest. A family gathers several manifests behind one entry
- * (Repaint a zone, Video, Write a prompt); the launch form of each member
- * shows a mode switch to its siblings.
+ * (Repaint a zone, Video, Upscale a video, Write a prompt); the launch form
+ * of each member shows a mode switch to its siblings.
  */
 
 import { isWorkflowIconKey, type WorkflowIconKey } from '../components/WorkflowIcon';
@@ -104,7 +104,18 @@ export const CATALOG: CatalogSection[] = [
         ],
       },
       single('voice', 'voxcpm-voice', 'voice', 'VOXCPM 2'),
-      single('videoUpscale', 'ltx25-upscale', 'videoUpscale', 'LTX 2.5'),
+      {
+        key: 'videoUpscale',
+        name: 'catalog.entries.videoUpscale.name',
+        description: 'catalog.entries.videoUpscale.description',
+        icon: 'videoUpscale',
+        engine: 'LTX 2.5',
+        members: [
+          { manifestId: 'ltx25-upscale', mode: 'catalog.modes.oneCharacter', icon: 'videoUpscale' },
+          { manifestId: 'ltx25-cast-upscale', mode: 'catalog.modes.cast', icon: 'castUpscale' },
+          { manifestId: 'face-composite', mode: 'catalog.modes.facesOnly', icon: 'faceComposite' },
+        ],
+      },
     ],
   },
   {
@@ -150,7 +161,7 @@ export function iconOf(manifestId: string): WorkflowIconKey {
 
 /**
  * Field kinds whose value carries over when switching between members of a
- * family: what the user brought (photo, painted zone, text, voice sample).
- * Model-specific settings (sampler, LoRAs, seed…) stay with each member.
+ * family: what the user brought (photo, painted zone, text, voice sample,
+ * clip). Model-specific settings (sampler, LoRAs, seed…) stay with each member.
  */
-export const CARRIED_KINDS = new Set(['image', 'mask', 'text', 'audio']);
+export const CARRIED_KINDS = new Set(['image', 'mask', 'text', 'audio', 'video']);

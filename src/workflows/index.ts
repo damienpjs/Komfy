@@ -1,5 +1,6 @@
 /** Registry of the embedded workflows (one file per workflow). */
 
+import { faceComposite } from './face-composite';
 import { inpaintDraw } from './inpaint-draw';
 import { krea2AnypaintInpaint } from './krea2-anypaint-inpaint';
 import { krea2Depth } from './krea2-depth';
@@ -12,6 +13,7 @@ import { krea2Outpaint } from './krea2-outpaint';
 import { krea2Text2Img } from './krea2-text2img';
 import { krea2Upscale } from './krea2-upscale';
 import { ltx25A2v } from './ltx25-a2v';
+import { ltx25CastUpscale } from './ltx25-cast-upscale';
 import { ltx25Flf } from './ltx25-flf';
 import { ltx25I2v } from './ltx25-i2v';
 import { ltx25T2v } from './ltx25-t2v';
@@ -30,6 +32,8 @@ export const workflows: WorkflowManifest[] = [
   ltx25Flf,
   voxcpmVoice,
   ltx25Upscale,
+  ltx25CastUpscale,
+  faceComposite,
   krea2Upscale,
   krea2Depth,
   krea2Img2Prompt,

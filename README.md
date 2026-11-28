@@ -57,6 +57,11 @@ Server side:
     [`server/komfy-ltx-mlx`](./server/komfy-ltx-mlx) nodes plus
     [ltx-2-mlx](https://github.com/dgrauet/ltx-2-mlx) 0.18+ and an LTX 2.5
     MLX pack (`dgrauet/ltx-2.5-mlx-q8` on 64 GB), see step 5 below;
+  - Video upscale with two characters (one x2 pass per character LoRA,
+    each face merged from its own pass): the bundled
+    [`server/komfy-faces`](./server/komfy-faces) node plus insightface and
+    its `buffalo_l` models in ComfyUI's Python (installed with ReActor),
+    see step 5 below;
   - Voice (VoxCPM2: a line said in a cloned voice, in French, English and
     28 other languages, with an emotion or the tone of a clip, then fed to
     the talking video): the bundled
@@ -196,6 +201,21 @@ nothing below assumes a Mac.
    38 min, audio kept). "Use" in the viewer chains each step, prefilled.
    Details (pack discovery, env overrides, memory levers):
    [server/komfy-ltx-mlx/README.md](./server/komfy-ltx-mlx/README.md).
+
+   A take with two characters, each with its own LoRA, goes through
+   **Upscale a video ▸ Duo** instead: one x2 pass per character
+   LoRA (a LoRA drifts every face toward its character), then each face
+   taken from its own pass, recognized against a photo of each character.
+   Twice the upscale time, plus about a minute; **Faces only** redoes the
+   merge on passes already made. It needs one more node:
+
+   ```bash
+   ln -s "<repo>/server/komfy-faces" <comfy-data-dir>/custom_nodes/komfy-faces
+   ```
+
+   with insightface and its `buffalo_l` models in ComfyUI's Python (see
+   [server/komfy-faces/README.md](./server/komfy-faces/README.md), which
+   also describes the masking step by step).
 
 6. **Voice with VoxCPM2** (optional): **Generate a voice** in the Video
    section says a line in a cloned voice, in French, English or 28 other
@@ -361,7 +381,10 @@ into Import on another phone transfers the workflow as-is.
    `modelSource` generalizes it to a whole model (checkpoint, or diffusion
    model + CLIP + VAE). `ggufLoader` adds the GGUF files to a `model` field
    and `variantSwitch` shows it as a Standard / GGUF switch; `advanced: true`
-   on any field folds it behind "Advanced settings". A `mask` field lets the user paint an area over the
+   on any field folds it behind "Advanced settings". `extraTargets` on a
+   `text`, `number`, `seed` or `model` field patches the same value into
+   several nodes (one prompt and seed for every pass of a multi-character
+   upscale). A `mask` field lets the user paint an area over the
    picture held by another field (`sourceKey`) and uploads it as a PNG.
    An `outpaint` field grows the canvas of that picture on any side (drag
    handles, typed pixels, ratio and zoom presets) and patches the scale,
@@ -411,7 +434,9 @@ generated is entirely determined by the models and workflows you choose to
 run. The embedded Detect & Replace workflow regenerates a zone of a source
 image — by default the detected faces, but any zone the chosen detector can
 find; it is intended for creative work on your own photos or with the
-**explicit consent** of the people depicted. Do not use it to impersonate or
+**explicit consent** of the people depicted. The same holds for the
+two-character video upscale, which recognizes faces against reference
+photos (locally, on the server). Do not use them to impersonate or
 deceive, or to produce non-consensual or intimate imagery of real people —
 such use is illegal in many jurisdictions and contrary to the intent of this
 project.
@@ -432,6 +457,7 @@ komfy/
 ├── server/komfy-listing/ # ComfyUI extension (recursive output+input listing, trash)
 ├── server/supervisor/    # standalone Node service: remote ComfyUI on/off + live console
 ├── server/komfy-ltx-mlx/ # ComfyUI node: LTX 2.5 video through the ltx-2-mlx CLI (Apple Silicon)
+├── server/komfy-faces/   # ComfyUI node: merges each character's face from its own upscale pass (insightface)
 ├── server/komfy-voxcpm/  # ComfyUI node: voice cloning in 30 languages, emotion or tone clip, with VoxCPM2 (own virtualenv)
 ├── scripts/              # start-comfy.sh/.ps1 + comfy.js (launch), expo-start.js (Metro on Tailscale), pair.js (QR), native-ios.js (npm run native)
 ├── plugins/              # Expo config plugins (withoutPushEntitlement — free Apple team builds)

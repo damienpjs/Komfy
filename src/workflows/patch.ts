@@ -846,7 +846,9 @@ export function patchGraph(
         // select toggled off (e.g. the upscale sigmas, removed with their
         // ManualSigmas when the step-based scheduler is picked).
         if (!graph[field.target.nodeId]) break;
-        applyPatch(graph, field.target, String(value ?? field.default));
+        for (const target of [field.target, ...(field.extraTargets ?? [])]) {
+          applyPatch(graph, target, String(value ?? field.default));
+        }
         break;
       case 'number': {
         const n = parseNumber(value ?? field.default);
@@ -860,17 +862,18 @@ export function patchGraph(
         }
         break;
       }
-      case 'seed':
+      case 'seed': {
         // Same guard as `text`/`number`: the sampler this seed drives may have
         // been removed by an earlier select (e.g. the upscale "sans diffusion"
         // mode, which drops UltimateSDUpscale) — the seed is then moot.
         if (!graph[field.target.nodeId]) break;
-        applyPatch(
-          graph,
-          field.target,
-          value === 'random' || value == null ? randomSeed() : Number(value),
-        );
+        // Drawn once: every pass of a multi-character run shares it.
+        const seed = value === 'random' || value == null ? randomSeed() : Number(value);
+        for (const target of [field.target, ...(field.extraTargets ?? [])]) {
+          applyPatch(graph, target, seed);
+        }
         break;
+      }
       case 'image':
       case 'audio':
       case 'video':
@@ -890,6 +893,9 @@ export function patchGraph(
         // removes the KREA2 loaders outright).
         if (!graph[field.target.nodeId]) break;
         applyModelValue(graph, field, String(value ?? field.default));
+        for (const target of field.extraTargets ?? []) {
+          applyPatch(graph, target, String(value ?? field.default));
+        }
         break;
       case 'modelSource':
         insertModelSource(graph, field, resolveModelSource(field, value));

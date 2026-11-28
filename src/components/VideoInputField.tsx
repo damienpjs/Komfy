@@ -7,7 +7,8 @@
  *
  * Once picked, the clip's size and length are read from a muted player and,
  * with `upscaleEstimate`, turned into the x2 output size and a rough time
- * estimate, so a 38-minute render is never launched by surprise.
+ * estimate (times `upscalePasses` when the run chains one upscale per
+ * character), so a 38-minute render is never launched by surprise.
  */
 
 import { Ionicons } from '@expo/vector-icons';
@@ -38,9 +39,11 @@ interface Props {
   onChange: (value: string) => void;
   /** Show the x2 size and the time estimate of the video upscale. */
   upscaleEstimate?: boolean;
+  /** x2 upscales in one run (default 1): multiplies the time estimate. */
+  upscalePasses?: number;
 }
 
-export function VideoInputField({ value, onChange, upscaleEstimate }: Props) {
+export function VideoInputField({ value, onChange, upscaleEstimate, upscalePasses = 1 }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
   const { t } = useTranslation();
@@ -59,7 +62,11 @@ export function VideoInputField({ value, onChange, upscaleEstimate }: Props) {
         </Pressable>
       ) : (
         <View style={styles.filledRow}>
-          <VideoSummary value={value} upscaleEstimate={upscaleEstimate} />
+          <VideoSummary
+            value={value}
+            upscaleEstimate={upscaleEstimate}
+            upscalePasses={upscalePasses}
+          />
           <View style={styles.actions}>
             <Pressable
               onPress={() => setPicking(true)}
@@ -98,7 +105,15 @@ export function VideoInputField({ value, onChange, upscaleEstimate }: Props) {
 }
 
 /** Muted first frame + size, length and (upscale) the estimate. */
-function VideoSummary({ value, upscaleEstimate }: { value: string; upscaleEstimate?: boolean }) {
+function VideoSummary({
+  value,
+  upscaleEstimate,
+  upscalePasses,
+}: {
+  value: string;
+  upscaleEstimate?: boolean;
+  upscalePasses: number;
+}) {
   const styles = useStyles();
   const { colors } = useTheme();
   const { t } = useTranslation();
@@ -125,7 +140,9 @@ function VideoSummary({ value, upscaleEstimate }: { value: string; upscaleEstima
     if (upscaleEstimate) {
       const minutes = Math.max(
         1,
-        Math.round(REF_MINUTES * (info.s / REF_SECONDS) * ((info.w * info.h) / REF_PIXELS)),
+        Math.round(
+          upscalePasses * REF_MINUTES * (info.s / REF_SECONDS) * ((info.w * info.h) / REF_PIXELS),
+        ),
       );
       meta += `\n${t('mediaInput.upscaleMeta', { w: info.w * 2, h: info.h * 2, minutes })}`;
       long = info.s > LONG_SECONDS;
