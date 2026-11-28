@@ -59,6 +59,11 @@ quality now comes from the x2 video upscale.
 | `upscaler_lora` / `upscaler_strength` | The Pixel-Spatial-Upscaler x2 IC-LoRA (found by name when left out) and its strength (1.0) |
 | `low_ram` | Memory lever |
 
+Besides the saved `.mp4`, the node returns the upscaled clip as `VIDEO`: a
+take with several characters is upscaled once per character LoRA, and the
+passes go to `KomfyFaceComposite` ([`komfy-faces`](../komfy-faces)), which
+keeps each character's face from its own pass.
+
 ### Keyframes
 
 `keyframes` (with a `first_image`, no voice or references, a duration > 0)
