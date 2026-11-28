@@ -40,9 +40,17 @@ interface FieldBase {
   advanced?: boolean;
 }
 
+/**
+ * Inputs patched with the same value as `target`, on the other nodes of a
+ * graph that runs one node per character (the multi-character upscale: one
+ * prompt, one seed, one model pack for every pass). Remix only reads `target`.
+ */
+type ExtraTargets = PatchTarget[];
+
 export interface TextField extends FieldBase {
   kind: 'text';
   target: PatchTarget;
+  extraTargets?: ExtraTargets;
   default: string;
   placeholder?: string;
   multiline?: boolean;
@@ -56,7 +64,7 @@ export interface NumberField extends FieldBase {
    * Extra targets patched with the same value (e.g. the same threshold set
    * on both detection chains of the inpaint). Remix only reads `target`.
    */
-  extraTargets?: PatchTarget[];
+  extraTargets?: ExtraTargets;
   default: number;
   min?: number;
   max?: number;
@@ -67,6 +75,8 @@ export interface NumberField extends FieldBase {
 export interface SeedField extends FieldBase {
   kind: 'seed';
   target: PatchTarget;
+  /** Patched with the same seed (a random seed is drawn once for all). */
+  extraTargets?: ExtraTargets;
 }
 
 /**
@@ -79,6 +89,11 @@ export interface SeedField extends FieldBase {
 export interface ModelField extends FieldBase {
   kind: 'model';
   target: PatchTarget;
+  /**
+   * Same-class nodes patched with the same file. A plain value copy: the
+   * GGUF loader swap of `ggufLoader` applies to `target` only.
+   */
+  extraTargets?: ExtraTargets;
   /** Frozen graph value — used until the user picks something else. */
   default: string;
   /**
@@ -405,6 +420,8 @@ export interface VideoField extends FieldBase {
   required?: boolean;
   /** Show the x2 output size and the time estimate (video upscale). */
   upscaleEstimate?: boolean;
+  /** x2 upscales the run chains (one per character): multiplies the estimate. */
+  upscalePasses?: number;
 }
 
 /**

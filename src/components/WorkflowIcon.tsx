@@ -25,6 +25,8 @@ export type WorkflowIconKey =
   | 'outpaint'
   | 'upscale'
   | 'videoUpscale'
+  | 'castUpscale'
+  | 'faceComposite'
   | 'video'
   | 't2v'
   | 'i2v'
@@ -40,7 +42,8 @@ export type WorkflowIconKey =
 /** Icons an imported workflow can pick (the import arrow is the action, not a workflow). */
 export const PICKABLE_ICONS: WorkflowIconKey[] = [
   'graph', 't2i', 'i2i', 'edit', 'depth', 'repaint', 'context', 'drawReplace',
-  'inpaint', 'detect', 'outpaint', 'upscale', 'videoUpscale', 'video', 't2v', 'i2v',
+  'inpaint', 'detect', 'outpaint', 'upscale', 'videoUpscale', 'castUpscale',
+  'faceComposite', 'video', 't2v', 'i2v',
   'a2v', 'flf', 'voice',
   'prompt', 'idea2prompt', 'img2prompt',
 ];
@@ -212,6 +215,34 @@ export function WorkflowIcon({ name, color, knockout = 'transparent', size = 30 
           <Rect x={3} y={17} width={12} height={12} rx={2.3} {...s} />
           <Path d="M7.4 20.2l4.4 2.8-4.4 2.8z" {...solid} />
           <Path d="M17.5 14.5L25 7M18.5 7H25v6.5" {...s} />
+        </>
+      );
+      break;
+    case 'castUpscale':
+      // The video upscale's grow arrow over two heads: one pass per character.
+      body = (
+        <>
+          <Rect x={3} y={3} width={26} height={26} rx={3} {...dashed} />
+          <Path d="M6.5 6.5l3.6 2.3-3.6 2.3z" {...solid} />
+          <Circle cx={8.5} cy={19.5} r={2.6} {...s} />
+          <Path d="M4 28.5c.5-2.6 2.3-4.1 4.5-4.1s4 1.5 4.5 4.1" {...s} />
+          <Circle cx={17} cy={19.5} r={2.6} {...s} />
+          <Path d="M12.5 28.5c.5-2.6 2.3-4.1 4.5-4.1s4 1.5 4.5 4.1" {...s} />
+          <Path d="M19.5 12.5L25 7M18.5 7H25v6.5" {...s} />
+        </>
+      );
+      break;
+    case 'faceComposite':
+      // Two heads in a video frame, the second one ringed by its mask.
+      body = (
+        <>
+          <Rect x={2} y={5} width={28} height={22} rx={3.5} {...s} />
+          <Path d="M5 7.8l3.4 2.1-3.4 2.1z" {...solid} />
+          <Circle cx={11} cy={14} r={3.2} {...s} />
+          <Path d="M6 27c.7-3.3 2.6-5.3 5-5.3s4.3 2 5 5.3" {...s} />
+          <Circle cx={21} cy={14} r={3.2} {...s} />
+          <Path d="M16 27c.7-3.3 2.6-5.3 5-5.3s4.3 2 5 5.3" {...s} />
+          <Ellipse cx={21} cy={13.6} rx={5.6} ry={6.2} {...dashed} />
         </>
       );
       break;

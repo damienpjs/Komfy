@@ -1,11 +1,11 @@
 /**
  * Mode switch at the top of a launch form whose workflow belongs to a family
- * (Repaint a zone, Video, Write a prompt). Switching replaces the form with
- * the sibling manifest and carries over what the user brought (photo,
- * painted mask, texts, voice sample: CARRIED_KINDS) whenever the sibling has
- * the same field with the same kind. The painted strokes follow too: they are
- * stored under the mask's filename. Renders nothing for a workflow outside a
- * family.
+ * (Repaint a zone, Video, Upscale a video, Write a prompt). Switching
+ * replaces the form with the sibling manifest and carries over what the user
+ * brought (photo, painted mask, texts, voice sample, clip: CARRIED_KINDS)
+ * whenever the sibling has the same field with the same kind. The painted
+ * strokes follow too: they are stored under the mask's filename. Renders
+ * nothing for a workflow outside a family.
  *
  * A mode the server cannot run (custom node or engine not installed, cf.
  * useAvailability) is drawn dimmed but stays reachable: its form opens with

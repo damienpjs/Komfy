@@ -25,7 +25,7 @@ import {
   View,
 } from 'react-native';
 import { ComfyApiError, createClient } from '../../api/client';
-import type { PromptErrorResponse } from '../../api/types';
+import type { PromptErrorResponse, PromptResponse } from '../../api/types';
 import { AudioInputField } from '../../components/AudioInputField';
 import { ImageInputField } from '../../components/ImageInputField';
 import { KeyframesField } from '../../components/KeyframesField';
@@ -227,6 +227,35 @@ function initialValues(
     }
   }
   return values;
+}
+
+/**
+ * A 200 from POST /prompt can still carry `node_errors`: ComfyUI queues the
+ * outputs that validated and silently drops the others. In a graph where
+ * output nodes feed another one (the duo upscale: two passes, then the
+ * merge), that means 80 minutes of passes and no merge. When the dropped
+ * outputs include the workflow's own result (`mainOutput`: its save or text
+ * node), the job is cancelled at once (dequeued, or interrupted if it already
+ * started) and the launch reported as failed, with the server's details,
+ * and with a pointer to Activity when the cancel itself could not be sent. A
+ * dropped side branch of an imported graph still runs, as in ComfyUI.
+ */
+async function rejectPartial(
+  client: ReturnType<typeof createClient>,
+  res: PromptResponse,
+  mainOutput: string | undefined,
+): Promise<{ details: string; cancelled: boolean } | null> {
+  const failed = Object.values(res.node_errors ?? {});
+  if (mainOutput == null || !failed.some((n) => n.dependent_outputs?.includes(mainOutput))) {
+    return null;
+  }
+  const sent = (p: Promise<void>) => p.then(() => true, () => false);
+  const dequeued = await sent(client.deleteQueueItems([res.prompt_id]));
+  const interrupted = await sent(client.interrupt(res.prompt_id));
+  const details = failed
+    .flatMap((n) => n.errors.map((err) => [err.message, err.details].filter(Boolean).join(': ')))
+    .join('\n');
+  return { details, cancelled: dequeued && interrupted };
 }
 
 function comfyErrorMessage(e: unknown): string {
@@ -446,6 +475,9 @@ export default function WorkflowLaunchScreen() {
     );
   };
 
+  const partialMessage = ({ details, cancelled }: { details: string; cancelled: boolean }) =>
+    `${t(cancelled ? 'launch.partialRejected' : 'launch.partialNotCancelled')}\n${details}`;
+
   const launch = async () => {
     const validationErrors = validate(manifest, values, nodeInfo);
     if (Object.keys(validationErrors).length > 0) {
@@ -463,6 +495,8 @@ export default function WorkflowLaunchScreen() {
       if (isTextResult) {
         const graph = patchGraph(manifest, values);
         const res = await client.postPrompt(graph, clientId);
+        const rejected = await rejectPartial(client, res, manifest.textNodeId);
+        if (rejected) throw new Error(partialMessage(rejected));
         // File the job before it has produced anything: leaving the result
         // screen mid-generation then loses nothing — the WS (or the library's
         // catch-up) fills the text in later.
@@ -512,6 +546,8 @@ export default function WorkflowLaunchScreen() {
         }
         const graph = patchGraph(manifest, runValues, { outputDir });
         const res = await client.postPrompt(graph, clientId);
+        const rejected = await rejectPartial(client, res, manifest.saveNodeId);
+        if (rejected) throw new Error(partialMessage(rejected));
         firstNumber ??= res.number;
       }
       useCatalogPrefs.getState().markLaunched(manifest.id);
@@ -740,6 +776,7 @@ export default function WorkflowLaunchScreen() {
                 value={String(values[field.key] ?? '')}
                 onChange={(name) => setValue(field.key, name)}
                 upscaleEstimate={field.upscaleEstimate}
+                upscalePasses={field.upscalePasses}
               />
             )}
 

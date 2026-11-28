@@ -176,7 +176,11 @@ export interface ComfyClient {
     root?: string,
   ): Promise<{ freed: Record<string, { count: number; bytes: number }> }>;
   postPrompt(prompt: PromptGraph, clientId: string): Promise<PromptResponse>;
-  interrupt(): Promise<void>;
+  /**
+   * Interrupts the running job; with `promptId`, only if that job is the one
+   * running (a no-op otherwise, so it never stops someone else's render).
+   */
+  interrupt(promptId?: string): Promise<void>;
   deleteQueueItems(promptIds: string[]): Promise<void>;
   clearQueue(): Promise<void>;
   /**
@@ -376,7 +380,16 @@ export function createClient(baseUrl: string): ComfyClient {
         body: JSON.stringify({ prompt, client_id: clientId }),
       }),
 
-    interrupt: () => request<void>(base, '/interrupt', { method: 'POST' }),
+    interrupt: (promptId) =>
+      request<void>(base, '/interrupt', {
+        method: 'POST',
+        ...(promptId
+          ? {
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ prompt_id: promptId }),
+            }
+          : {}),
+      }),
 
     deleteQueueItems: (promptIds) =>
       request<void>(base, '/queue', {
