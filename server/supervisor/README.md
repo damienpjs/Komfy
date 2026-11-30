@@ -23,6 +23,16 @@ process. It is started at boot by the OS service manager and listens on the
 npm run supervisor          # = node server/supervisor/index.js
 ```
 
+If it loops on `bind failed (EADDRINUSE)`, another instance already holds the
+port, usually the boot service below. To stop every instance (the boot service
+included, until next login or until you start it again):
+
+```bash
+npm run supervisor:stop
+```
+
+ComfyUI keeps running: the supervisor spawns it detached.
+
 On first run it generates an auth token at `server/supervisor/.token`
 (git-ignored). Then, from the repo root:
 

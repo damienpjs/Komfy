@@ -66,6 +66,7 @@
     "comfy:split": "node scripts/comfy.js split",
     "comfy:local": "node scripts/comfy.js sdpa local",
     "supervisor": "node server/supervisor/index.js",
+    "supervisor:stop": "node scripts/supervisor-stop.js",
     "pair": "node scripts/pair.js"
   },
   "private": true
