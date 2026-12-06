@@ -45,6 +45,7 @@
     "plugins": [
       "expo-router",
       "./plugins/withoutPushEntitlement",
+      "./plugins/withPodsDeploymentTarget",
       [
         "expo-media-library",
         {
