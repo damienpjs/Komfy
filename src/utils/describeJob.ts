@@ -15,6 +15,9 @@
  *    sampling node is the one carrying steps+cfg+seed (DetailerForEach);
  *  - a negative wired to ConditioningZeroOut = no negative (following it
  *    would climb back to the positive prompt).
+ *
+ * LTX 2.5 graphs have no sampler node: one Komfy node (server/komfy-ltx-mlx)
+ * carries the whole recipe, read by describeLtx below.
  */
 
 import type { PromptGraph, PromptNode } from '../api/types';
@@ -22,6 +25,21 @@ import type { PromptGraph, PromptNode } from '../api/types';
 export interface JobLora {
   name: string;
   strength: number;
+}
+
+/** How an LTX 2.5 render samples (no steps/CFG in its graph: fixed plans). */
+export type LtxPlan = 'distilled' | 'references' | 'voice' | 'upscale';
+
+/** Clip settings of an LTX 2.5 render. */
+export interface JobVideo {
+  /** Seconds; 0 = predicted from the prompt. Absent when the voice sets it. */
+  duration?: number;
+  frameRate?: number;
+  /** The length follows the voice (talking video). */
+  voice: boolean;
+  audio: boolean;
+  /** Images pinned between the first and the last frame. */
+  keyframes: number;
 }
 
 export interface JobSummary {
@@ -35,9 +53,20 @@ export interface JobSummary {
   scheduler?: string;
   width?: number;
   height?: number;
+  /** The width/height are a long side, the image's ratio sets the other. */
+  fitToImage?: boolean;
+  /** LTX 2.5 renders only. */
+  plan?: LtxPlan;
+  video?: JobVideo;
   loras: JobLora[];
   nodeCount: number;
 }
+
+/** The komfy-ltx-mlx nodes (server/komfy-ltx-mlx/__init__.py). */
+const LTX_RENDER = 'KomfyLTX25MLX';
+const LTX_UPSCALE = 'KomfyLTX25UpscaleMLX';
+/** The nodes' "no LoRA" value. */
+const NO_LORA = 'None';
 
 type Conn = [string, number];
 
@@ -123,9 +152,96 @@ function resolveScalar<T>(
   return undefined;
 }
 
+/** BOOLEAN input as Komfy patches it (1 / 0) or as ComfyUI stores it. */
+function asFlag(v: unknown): boolean {
+  return v === true || asNumber(v) === 1;
+}
+
+function pushLora(summary: JobSummary, name: unknown, strength: unknown) {
+  if (typeof name !== 'string' || name.trim() === '' || name === NO_LORA) return;
+  summary.loras.push({ name: name.trim(), strength: asNumber(strength) ?? 1 });
+}
+
+/** `extra_loras`: JSON [{name, strength}], anything malformed is skipped. */
+function extraLoras(summary: JobSummary, text: unknown) {
+  if (typeof text !== 'string' || text.trim() === '') return;
+  let items: unknown;
+  try {
+    items = JSON.parse(text);
+  } catch {
+    return;
+  }
+  if (!Array.isArray(items)) return;
+  for (const item of items) {
+    if (item != null && typeof item === 'object') {
+      const { name, strength } = item as { name?: unknown; strength?: unknown };
+      pushLora(summary, name, strength);
+    }
+  }
+}
+
+/** Number of keys in the `keyframes` JSON ({opening, keys: [...]}), 0 if none. */
+function keyframeCount(text: unknown): number {
+  if (typeof text !== 'string' || text.trim() === '') return 0;
+  try {
+    const keys = (JSON.parse(text) as { keys?: unknown })?.keys;
+    return Array.isArray(keys) ? keys.length : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Recipe of an LTX 2.5 graph, read from its komfy-ltx-mlx nodes: the first
+ * one gives the model, prompt and seed, every one its LoRAs (the cast
+ * upscale runs one pass per character LoRA). The inputs and what they mean
+ * follow the node's INPUT_TYPES and generate()/upscale().
+ */
+function describeLtx(graph: PromptGraph, ltx: PromptNode[], summary: JobSummary) {
+  const [first] = ltx;
+  const inputs = first.inputs;
+  summary.model = asString(inputs.model_pack);
+  summary.positive =
+    typeof inputs.prompt === 'string' ? inputs.prompt : resolveText(graph, inputs.prompt);
+  summary.seed = resolveScalar(graph, inputs.seed, ['seed', 'value'], asNumber);
+
+  if (first.class_type === LTX_UPSCALE) {
+    summary.plan = 'upscale';
+  } else {
+    const voice = isConn(inputs.voice);
+    const refs = ['ref_1', 'ref_2', 'ref_3'].some((k) => isConn(inputs[k]));
+    summary.plan = voice ? 'voice' : refs ? 'references' : 'distilled';
+    summary.width = asNumber(inputs.width);
+    summary.height = asNumber(inputs.height);
+    summary.fitToImage = asFlag(inputs.fit_to_image) && isConn(inputs.first_image);
+    summary.video = {
+      duration: voice ? undefined : asNumber(inputs.duration),
+      frameRate: asNumber(inputs.frame_rate),
+      voice,
+      // References and a voice always render audio (the node ignores the flag).
+      audio: refs || voice || asFlag(inputs.audio),
+      keyframes: keyframeCount(inputs.keyframes),
+    };
+    if (refs) pushLora(summary, inputs.ingredients_lora, inputs.ingredients_strength);
+  }
+
+  for (const node of ltx) {
+    pushLora(summary, node.inputs.lora_name, node.inputs.lora_strength);
+    extraLoras(summary, node.inputs.extra_loras);
+    // Left out by the Komfy upscale graphs: the node finds it by name then.
+    pushLora(summary, node.inputs.upscaler_lora, node.inputs.upscaler_strength);
+  }
+}
+
 export function describeJob(graph: PromptGraph): JobSummary {
   const summary: JobSummary = { loras: [], nodeCount: Object.keys(graph).length };
   const nodes = Object.values(graph) as PromptNode[];
+
+  const ltx = nodes.filter((n) => n.class_type === LTX_RENDER || n.class_type === LTX_UPSCALE);
+  if (ltx.length > 0) {
+    describeLtx(graph, ltx, summary);
+    return summary;
+  }
 
   // Sampling node: KSampler & co, otherwise any node carrying
   // steps + cfg + seed (DetailerForEach in the detect & replace workflows).

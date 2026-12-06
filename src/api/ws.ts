@@ -87,6 +87,10 @@ function summarize(msg: ComfyWsMessage): string {
     }
     case 'execution_error':
       return `${msg.data.node_type}: ${msg.data.exception_message.slice(0, 120)}`;
+    case 'komfy.phase':
+      return msg.data.stage != null
+        ? `${msg.data.phase} ${msg.data.stage}/${msg.data.stages ?? '?'} (node ${msg.data.node})`
+        : `${msg.data.phase} (node ${msg.data.node})`;
   }
 }
 

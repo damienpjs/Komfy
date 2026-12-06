@@ -14,7 +14,9 @@ a separate process:
 1. ComfyUI unloads its own models (the 22B pack needs the unified memory);
 2. `ltx-2-mlx generate|a2v|ic-lora …` runs in its own virtualenv and returns
    all its memory to the OS when it exits;
-3. its tqdm progress feeds ComfyUI's progress bar; an Interrupt kills it;
+3. its tqdm progress feeds ComfyUI's progress bar, with a still of the
+   clip at every denoising step and the phase of the render (see
+   [Live feedback](#live-feedback)); an Interrupt kills it;
 4. the `.mp4` (+ optional last-frame `.png`) lands in ComfyUI's output
    folder, re-muxed without re-encoding with the API graph in its `prompt`
    tag (where ComfyUI's SaveVideo puts it): the recipe outlives the server
@@ -167,6 +169,31 @@ What the tests showed (2026-11-19, M3 Max, 5 s at 512x768, 13 min a render):
   background: with backgrounds, each panel tends to become a shot of its own.
   The sheet trims black margins so cut-outs fill their panel.
 - A close-up panel can still open the clip as a short shot of its own.
+
+## Live feedback
+
+A KSampler's steps are its whole job; an LTX render spends minutes outside
+its denoising steps (Gemma, the 22B transformer, the VAE decode), and the
+distilled plan denoises twice (half size, then full size). Three signals
+make it read like a KREA2 job in the app:
+
+- **Progress**: every tqdm bar of the CLI becomes ComfyUI's progress bar
+  (`progress` messages), one bar per denoising stage.
+- **Phase**: a `komfy.phase` WS message, routed like `progress` (to the
+  client that queued the job): `{"prompt_id", "node", "phase", "stage"?,
+  "stages"?}` with `phase` one of `prepare`, `loading`, `encoding`,
+  `denoising` (with `stage` out of `stages`), `decoding`, `saving`, read
+  from the CLI's phase markers (`[Encoding prompt] ...`). Komfy shows it in
+  place of the node type and drops the last bar outside the denoising.
+- **Preview**: the CLI's stepwise previews (`--stepwise-image-output-dir`,
+  one latent frame per step: the middle frame of the clip) are sent as the
+  progress bar's preview, the binary frame a KSampler sends, so the app's
+  live thumbnail and the desktop front-end show them unchanged.
+
+Previews keep the VAE decoder loaded next to the transformer through
+denoising (the CLI warns about it), which raises the peak memory. They follow ComfyUI's `--preview-method`
+(`none` turns them off with the KSampler previews), are skipped with
+`low_ram`, and `KOMFY_LTX_MLX_PREVIEW=0` turns them off for this node only.
 
 ## Install
 

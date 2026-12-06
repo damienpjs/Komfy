@@ -220,6 +220,33 @@ export interface ExecutionErrorMessage {
   };
 }
 
+/** What a long-running Komfy node is doing (komfy-ltx-mlx). */
+export type KomfyPhase =
+  | 'prepare'
+  | 'loading'
+  | 'encoding'
+  | 'denoising'
+  | 'decoding'
+  | 'saving';
+
+/**
+ * Komfy's own event, sent by server/komfy-ltx-mlx (`_send_phase`) and routed
+ * like `progress` (to the submitting sid). An LTX render spends minutes
+ * outside its denoising steps (text encoder, transformer, VAE decode): the
+ * phase says which, and `stage`/`stages` number the denoising passes (the
+ * distilled plan runs two). Not a ComfyUI message: other nodes never send it.
+ */
+export interface KomfyPhaseMessage {
+  type: 'komfy.phase';
+  data: {
+    prompt_id: string;
+    node: string;
+    phase: KomfyPhase;
+    stage?: number;
+    stages?: number;
+  };
+}
+
 export type ComfyWsMessage =
   | StatusMessage
   | ExecutionStartMessage
@@ -229,7 +256,8 @@ export type ComfyWsMessage =
   | ProgressStateMessage
   | ExecutedMessage
   | ExecutionSuccessMessage
-  | ExecutionErrorMessage;
+  | ExecutionErrorMessage
+  | KomfyPhaseMessage;
 
 /** WS types the client can parse (others — e.g. crystools.monitor — are ignored). */
 export const KNOWN_WS_TYPES: ReadonlySet<string> = new Set([
@@ -242,4 +270,5 @@ export const KNOWN_WS_TYPES: ReadonlySet<string> = new Set([
   'executed',
   'execution_success',
   'execution_error',
+  'komfy.phase',
 ]);

@@ -37,7 +37,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { formatEta, useJobProgress } from '../hooks/useJobProgress';
+import { etaLabel, phaseLabel, useJobProgress } from '../hooks/useJobProgress';
 import { useExecution } from '../store/execution';
 import { radii, signature, spacing, typography } from '../theme/tokens';
 import { makeStyles, ThemeOverride, useTheme } from '../theme/theme';
@@ -176,8 +176,7 @@ export function LivePreviewViewer({
   const running = exec.promptId != null;
   const progress = useJobProgress(null);
   const [confirming, setConfirming] = useState(false);
-  const etaText =
-    progress.etaSec != null ? t('job.etaRemaining', { eta: formatEta(progress.etaSec) }) : null;
+  const etaText = etaLabel(t, progress);
   const stepText = progress.fine
     ? t('job.stepOf', { value: progress.value, max: progress.max })
     : null;
@@ -299,10 +298,16 @@ export function LivePreviewViewer({
                     {title}
                   </Text>
                 )}
-                {nodeLabel != null && (
+                {progress.phase != null ? (
                   <Text style={styles.subtitle} numberOfLines={1}>
-                    {t('job.previewNode', { node: nodeLabel })}
+                    {phaseLabel(t, progress.phase)}
                   </Text>
+                ) : (
+                  nodeLabel != null && (
+                    <Text style={styles.subtitle} numberOfLines={1}>
+                      {t('job.previewNode', { node: nodeLabel })}
+                    </Text>
+                  )
                 )}
               </View>
               <View style={styles.liveSlot}>
