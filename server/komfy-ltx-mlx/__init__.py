@@ -45,6 +45,8 @@ Configuration (environment of the ComfyUI process, all optional):
   KOMFY_LTX_MLX_BIN    path to the ltx-2-mlx executable
                        (default ~/ltx-2-mlx/.venv/bin/ltx-2-mlx)
   KOMFY_LTX_MLX_PACKS  extra folders holding model packs, os.pathsep-separated
+  KOMFY_LTX_MLX_PREVIEW  stepwise previews: "render" (default: the render
+                       node only), "all" (the x2 upscale too) or "off"
 
 Install: symlink this folder into custom_nodes/ (see README.md), then
 restart ComfyUI.
@@ -546,14 +548,22 @@ def _child_phase(label):
     return None
 
 
-def _previews_wanted(low_ram):
-    """Stepwise previews, unless ComfyUI runs with --preview-method none (the
-    switch that turns the KSampler previews off too), KOMFY_LTX_MLX_PREVIEW
-    is 0, or low_ram is on: the CLI then keeps the VAE decoder resident
-    through denoising, which raises the peak memory low_ram is there to cut."""
+def _previews_wanted(low_ram, upscale=False):
+    """Stepwise previews. They make the CLI load the VAE decoder next to the
+    transformer for the whole denoising (the pipelines otherwise load it
+    after), which raises the peak memory: never with a memory lever on
+    (`low_ram`, or temporal tiles, passed in as `low_ram` by the caller),
+    and not for the x2 upscale unless KOMFY_LTX_MLX_PREVIEW
+    is "all" (it already runs near the memory limit, 38 to 74 min depending
+    on the free memory). "off" (or none/0/false/no) turns them off everywhere, as
+    does ComfyUI's --preview-method none, the switch of the KSampler
+    previews."""
     if low_ram:
         return False
-    if os.environ.get("KOMFY_LTX_MLX_PREVIEW", "1").strip().lower() in ("0", "false", "no", "off"):
+    mode = os.environ.get("KOMFY_LTX_MLX_PREVIEW", "render").strip().lower()
+    if mode in ("off", "none", "0", "false", "no"):
+        return False
+    if upscale and mode != "all":
         return False
     try:
         from comfy.cli_args import LatentPreviewMethod, args
@@ -863,7 +873,8 @@ class KomfyLTX25MLX:
                 cmd += ["--low-ram"]
             if tile_frames > 1 and not refs and voice is None:
                 cmd += ["--tile-frames", str(tile_frames)]
-            previews = os.path.join(tmpdir, "previews") if _previews_wanted(low_ram) else None
+            previews = os.path.join(tmpdir, "previews") \
+                if _previews_wanted(low_ram or tile_frames > 1) else None
             if previews:
                 cmd += _preview_flags(previews)
 
@@ -1003,7 +1014,8 @@ class KomfyLTX25UpscaleMLX:
             cmd += ["--video-conditioning", source, "1.0", "--output", raw_out]
             if low_ram:
                 cmd += ["--low-ram"]
-            previews = os.path.join(tmpdir, "previews") if _previews_wanted(low_ram) else None
+            previews = os.path.join(tmpdir, "previews") \
+                if _previews_wanted(low_ram, upscale=True) else None
             if previews:
                 cmd += _preview_flags(previews)
 
@@ -1040,6 +1052,7 @@ def _run(cmd, env, cwd, stages=1, preview_dir=None):
     tail, done = [], False
     bar = {"pbar": None, "total": None, "n": -1}
     denoise = {"stage": 0, "total": None, "n": -1}
+    logged = {"total": None, "n": -1}
     seen, preview_size = set(), _preview_size()
 
     def update(n, total, preview=None):
@@ -1083,8 +1096,12 @@ def _run(cmd, env, cwd, stages=1, preview_dir=None):
                     denoise["stage"] += 1
                     _send_phase("denoising", denoise["stage"], max(stages, denoise["stage"]))
                 denoise.update(total=total, n=n)
-            if update(n, total):
+            update(n, total)
+            # Logged once per step, even when its still already moved the
+            # bar: the step timings (s/it) are what the README measures from.
+            if (total, n) != (logged["total"], logged["n"]):
                 print(f"[komfy-ltx-mlx] {line.strip()}")
+                logged.update(total=total, n=n)
             return
         phase = PHASE_RE.match(line.strip())
         if phase and _child_phase(phase.group(1)):
