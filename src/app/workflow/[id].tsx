@@ -74,7 +74,7 @@ import { initialOutpaintValue } from '../../workflows/outpaint';
 import { emptyKeyframes, ownedKeys } from '../../workflows/keyframes';
 import { legacyLoras, parseLoraList } from '../../workflows/nodeLoras';
 import { entryOf } from '../../workflows/catalog';
-import { getAnyWorkflow } from '../../workflows/registry';
+import { getWorkflow } from '../../workflows/index';
 import {
   DEFAULT_OUTPUT_DIR,
   DIMENSION_STEP,
@@ -107,9 +107,9 @@ import type {
 
 
 /**
- * Positive-prompt field key — the one a saved prompt can be dropped into.
- * Same convention infer.ts applies when naming imported fields ('prompt' vs
- * 'negative'); the instruction fields ('consigne', 'idee') are not targets.
+ * Positive-prompt field key — the one a saved prompt can be dropped into
+ * ('negative' never is); the instruction fields ('consigne', 'idee') are not
+ * targets.
  */
 const PROMPT_FIELD_KEY = 'prompt';
 
@@ -238,7 +238,7 @@ function initialValues(
  * node), the job is cancelled at once (dequeued, or interrupted if it already
  * started) and the launch reported as failed, with the server's details,
  * and with a pointer to Activity when the cancel itself could not be sent. A
- * dropped side branch of an imported graph still runs, as in ComfyUI.
+ * dropped side branch still runs, as in ComfyUI.
  */
 async function rejectPartial(
   client: ReturnType<typeof createClient>,
@@ -279,7 +279,7 @@ export default function WorkflowLaunchScreen() {
     prefill?: string;
     seeds?: string;
   }>();
-  const manifest = getAnyWorkflow(id ?? '');
+  const manifest = getWorkflow(id ?? '');
   const catalogEntry = manifest ? entryOf(manifest.id) : undefined;
   const router = useRouter();
   const { t } = useTranslation();

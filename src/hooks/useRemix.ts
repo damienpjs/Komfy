@@ -19,7 +19,7 @@ import { useSettings } from '../store/settings';
 import { parsePngText } from '../utils/pngMetadata';
 import { adoptSourceClip } from '../workflows/keyframes';
 import { matchGraph, type SourceSeeds } from '../workflows/match';
-import { allWorkflows } from '../workflows/registry';
+import { workflows } from '../workflows/index';
 import { withRandomSeeds } from '../workflows/requeue';
 import type { FieldValues } from '../workflows/types';
 import type { GalleryImage } from './useGallery';
@@ -148,7 +148,7 @@ export function useRemix() {
       extract: async (image: GalleryImage): Promise<RemixResult> => {
         const graph = await extractGraph(serverUrl, image);
         if (!graph) return { status: 'no-metadata' };
-        const outcome = matchGraph(graph, allWorkflows());
+        const outcome = matchGraph(graph, workflows);
         if (outcome.status === 'unknown-workflow') {
           return { status: 'unknown-workflow', graph };
         }
@@ -158,7 +158,7 @@ export function useRemix() {
           return {
             ...outcome,
             values: adoptSourceClip(
-              allWorkflows().find((w) => w.id === outcome.manifestId),
+              workflows.find((w) => w.id === outcome.manifestId),
               outcome.values,
               image.path,
             ),

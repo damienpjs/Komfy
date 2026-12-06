@@ -1,17 +1,18 @@
 /**
  * Workflows a saved or generated prompt can be sent to: every manifest with a
  * `prompt` field, in Create catalogue order (named the way Create names
- * them, with the mode for a family member), then the imported ones.
+ * them, with the mode for a family member), then any manifest left out of
+ * the catalogue.
  */
 
 import type { WorkflowIconKey } from '../components/WorkflowIcon';
 import { CATALOG, entryOf } from './catalog';
-import { allWorkflows, getAnyWorkflow } from './registry';
+import { getWorkflow, workflows } from './index';
 import type { WorkflowManifest } from './types';
 
 export interface PromptTarget {
   manifestId: string;
-  /** i18n key (catalogue entry) or the imported workflow's own name. */
+  /** i18n key (catalogue entry) or the manifest's own name. */
   name: string;
   /** i18n key of the family mode, when the entry has several. */
   mode?: string;
@@ -27,7 +28,7 @@ export function promptTargets(): PromptTarget[] {
     for (const entry of section.entries) {
       const family = entry.members.length > 1;
       for (const member of entry.members) {
-        if (!hasPrompt(getAnyWorkflow(member.manifestId))) continue;
+        if (!hasPrompt(getWorkflow(member.manifestId))) continue;
         targets.push({
           manifestId: member.manifestId,
           name: entry.name,
@@ -37,7 +38,7 @@ export function promptTargets(): PromptTarget[] {
       }
     }
   }
-  for (const manifest of allWorkflows()) {
+  for (const manifest of workflows) {
     if (entryOf(manifest.id) || !hasPrompt(manifest)) continue;
     targets.push({ manifestId: manifest.id, name: manifest.name, icon: 'graph' });
   }

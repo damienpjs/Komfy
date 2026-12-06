@@ -7,7 +7,7 @@
  */
 
 import { isWorkflowIconKey, type WorkflowIconKey } from '../components/WorkflowIcon';
-import { getAnyWorkflow } from './registry';
+import { getWorkflow } from './index';
 
 export interface FamilyMember {
   manifestId: string;
@@ -139,7 +139,7 @@ export const CATALOG: CatalogSection[] = [
 
 const ENTRIES = CATALOG.flatMap((s) => s.entries);
 
-/** The catalogue entry a manifest belongs to (undefined: imported workflow). */
+/** The catalogue entry a manifest belongs to (undefined: not catalogued). */
 export function entryOf(manifestId: string): CatalogEntry | undefined {
   return ENTRIES.find((e) => e.members.some((m) => m.manifestId === manifestId));
 }
@@ -149,13 +149,13 @@ export function isFamily(entry: CatalogEntry): boolean {
   return entry.members.length > 1;
 }
 
-/** Icon of a manifest; imported workflows get the node-graph icon. */
+/** Icon of a manifest; outside the catalogue, the node-graph icon. */
 export function iconOf(manifestId: string): WorkflowIconKey {
   const entry = entryOf(manifestId);
   const member = entry?.members.find((m) => m.manifestId === manifestId);
   if (member) return member.icon;
-  // Imported workflow: the icon picked at import, if it is one of ours.
-  const icon = getAnyWorkflow(manifestId)?.icon;
+  // Outside the catalogue: the manifest's own icon, if it is one of ours.
+  const icon = getWorkflow(manifestId)?.icon;
   return icon && isWorkflowIconKey(icon) ? icon : 'graph';
 }
 

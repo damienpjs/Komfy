@@ -54,14 +54,12 @@ export default {
     missing: 'Manque sur le serveur : {{item}}',
     missingTag_one: '{{count}} manquant',
     missingTag_other: '{{count}} manquants',
-    importName: 'Importer un workflow',
     sections: {
       image: 'Image',
       zones: 'Zones',
       frame: 'Cadre et résolution',
       video: 'Vidéo',
       text: 'Texte',
-      imported: 'Importés',
     },
     entries: {
       create: { name: 'Créer une image', description: 'À partir d’un prompt' },
@@ -102,8 +100,6 @@ export default {
     wsLog: 'Journal WS',
     console: 'Console',
     back: 'Retour',
-    importWorkflow: 'Importer un workflow',
-    editWorkflow: 'Éditer le workflow',
   },
   queue: {
     removeA11y: 'Retirer {{title}} de la queue',
@@ -589,46 +585,6 @@ export default {
     missing: 'Introuvable sur le serveur. Choisir un autre fichier',
     noResult: 'Aucun modèle correspondant',
   },
-  importWf: {
-    icon: 'Icône',
-    card: 'Importer',
-    cardDescription: 'Ajouter un workflow depuis son JSON au format API',
-    help:
-      'Coller un workflow au format API (ComfyUI : Réglages → Dev mode → « Save (API Format) »). L’app détecte les champs réglables ; le graphe lui-même est embarqué tel quel.',
-    paste: 'Coller depuis le presse-papiers',
-    analyze: 'Analyser',
-    invalid:
-      'Graphe illisible : exporter au format API (« Save (API Format) »), pas au format éditeur.',
-    tooBig: 'Fichier trop volumineux pour un graphe de workflow (max 512 Ko).',
-    name: 'Nom',
-    defaultName: 'Workflow importé',
-    defaultDescription: 'Importé depuis un graphe au format API',
-    fields: 'Champs détectés',
-    noFields: 'Aucun champ réglable détecté. Le workflow sera lancé tel quel.',
-    import: 'Importer',
-    imported: 'Workflow importé ✓',
-    startOver: 'Recommencer',
-    deleteTitle: 'Supprimer ce workflow ?',
-    deleteBody: '{{name}} sera retiré de l’app. Le serveur n’est pas affecté.',
-    customBadge: 'Workflow importé',
-    edit: 'Éditer',
-  },
-  editWf: {
-    labelA11y: 'Libellé du champ',
-    moveUp: 'Monter',
-    moveDown: 'Descendre',
-    removeField: 'Retirer ce champ',
-    notFound:
-      'Workflow introuvable. Seuls les workflows importés sont éditables.',
-    fields: 'Champs (libellé, ordre, suppression)',
-    addField: 'Ajouter un champ',
-    addLoras: 'Champ LoRAs (chaîne modèle détectée)',
-    noCandidates:
-      'Plus rien à ajouter : chaque input littéral a déjà son champ.',
-    saved: 'Workflow mis à jour ✓',
-    export: 'Copier le JSON du manifeste (partage)',
-    copied: 'Manifeste copié ✓ (à coller dans Importer sur un autre téléphone)',
-  },
   availability: {
     title: 'Indisponible sur ce serveur',
     missingNodes: 'Nœuds manquants (custom nodes à installer, ou à mettre à jour avant de redémarrer ComfyUI) :\n{{list}}',
@@ -825,7 +781,6 @@ export default {
     unknownNote:
       'Workflow inconnu de Komfy : paramètres extraits des métadonnées de l’image (lecture seule).',
     requeue: 'Relancer en variante (nouveaux seeds)',
-    import: 'Importer comme workflow…',
   },
   dirPicker: {
     title: 'Dossier de destination',

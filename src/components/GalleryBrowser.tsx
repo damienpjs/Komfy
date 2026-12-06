@@ -14,7 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { useNavigation, useRouter, type Href } from 'expo-router';
+import { useNavigation, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -44,13 +44,12 @@ import { queryClient } from '../api/queryClient';
 import type { PromptGraph } from '../api/types';
 import { useGallery, type GalleryImage } from '../hooks/useGallery';
 import { useRemix } from '../hooks/useRemix';
-import { useImportDraft } from '../store/importDraft';
 import { useSettings } from '../store/settings';
 import { useToast } from '../store/toast';
 import { PICK_FOR_UPLOAD } from '../utils/imageUpload';
 import { isHeif } from '../utils/media';
 import { remixHref } from '../utils/remixHref';
-import { getAnyWorkflow } from '../workflows/registry';
+import { getWorkflow } from '../workflows/index';
 import { nextStepTargets } from '../workflows/nextStep';
 import { saveImageToPhotos } from '../utils/saveToPhotos';
 import { useConnection } from '../store/connection';
@@ -561,7 +560,7 @@ export function GalleryBrowser() {
         await handleRemix(image);
         return;
       }
-      const manifest = getAnyWorkflow(result.manifestId);
+      const manifest = getWorkflow(result.manifestId);
       const values = { ...result.values };
       for (const [key, seed] of Object.entries(result.sourceSeeds)) {
         // Seed fields only: the zones field carries its seed inside an object.
@@ -1226,14 +1225,6 @@ export function GalleryBrowser() {
       <RemixSheet
         state={recipe}
         onClose={() => setRecipe(null)}
-        onImport={(graph, filename) => {
-          setRecipe(null);
-          // Default name = the PNG's basename (editable on the screen).
-          useImportDraft
-            .getState()
-            .set(graph, filename.replace(/\.[a-z0-9]+$/i, ''));
-          router.push('/workflow/import' as Href);
-        }}
         onRequeue={async (graph) => {
           try {
             const number = await remix.requeue(graph);

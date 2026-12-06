@@ -13,7 +13,7 @@ import { MIN_TOUCH_TARGET, radii, spacing, typography } from '../theme/tokens';
 import { makeStyles, useTheme } from '../theme/theme';
 import { remixHref } from '../utils/remixHref';
 import { matchGraph } from '../workflows/match';
-import { allWorkflows } from '../workflows/registry';
+import { workflows } from '../workflows/index';
 import { GraphSummary, Row } from './GraphSummary';
 
 interface Props {
@@ -29,7 +29,7 @@ export function JobDetailSheet({ entry, onClose }: Props) {
   if (!entry) return null;
 
   const [number, promptId, graph] = entry;
-  const match = matchGraph(graph, allWorkflows());
+  const match = matchGraph(graph, workflows);
 
   const remix = () => {
     if (match.status !== 'match') return;

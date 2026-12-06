@@ -97,7 +97,7 @@ interface WalkState {
   /**
    * Root-level LoRA chains, keyed by the extracted node the chain resolves up
    * to (its MODEL source). A manifest may hold several loras fields fed by
-   * distinct sources (an imported multi-chain graph) — keying by source keeps
+   * distinct sources — keying by source keeps
    * each chain on its own field instead of merging them into one list.
    */
   loras: Map<string, LoraSelection[]>;
@@ -934,9 +934,8 @@ function tryMatch(
 }
 
 /**
- * Candidates come from the caller (workflows/registry.allWorkflows(): the
- * embedded manifests + the runtime-imported ones) — this module stays free
- * of any store import.
+ * Candidates come from the caller (the embedded manifests of
+ * workflows/index) — this module stays free of any store import.
  */
 export function matchGraph(
   extracted: PromptGraph,

@@ -257,8 +257,7 @@ interface LorasFieldBase extends FieldBase {
   kind: 'loras';
   defaultStrength?: number;
   /**
-   * Initial selection (imported workflows: the absorbed chain's LoRAs,
-   * editable in the form). Absent = empty form (embedded workflows).
+   * Initial selection, editable in the form. Absent = empty form.
    */
   default?: LoraSelection[];
   /**
@@ -724,13 +723,13 @@ export interface WorkflowManifest {
   name: string;
   description: string;
   /**
-   * A workflow icon key (WorkflowIcon). Imports made before the redesign
-   * hold an Ionicons name instead, drawn as the graph icon.
+   * A workflow icon key (WorkflowIcon), or an Ionicons name drawn as the
+   * graph icon.
    */
   icon: keyof typeof Ionicons.glyphMap | WorkflowIconKey;
   /**
    * What one run produces, for the launch bar's wording (×2 images, ×2
-   * videos, ×2 takes). Absent = 'image' (imported workflows included).
+   * videos, ×2 takes). Absent = 'image'.
    */
   output?: OutputKind;
   /** Graph in API format (Save (API Format)), never mutated directly. */
