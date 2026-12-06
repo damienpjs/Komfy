@@ -697,6 +697,8 @@ export default {
     nodeCount_one: '{{count}} node',
     nodeCount_other: '{{count}} nodes',
     video: 'Video',
+    videoSeconds: '{{seconds}} s',
+    videoFps: '{{fps}} fps',
     videoVoice: 'length of the voice',
     videoAuto: 'length from the prompt',
     videoAudio: 'audio',
@@ -1096,6 +1098,7 @@ export default {
     phaseSaving: 'Saving',
     phaseWorking: 'Working',
     etaDenoising: '~{{eta}} of denoising left',
+    etaStage: '~{{eta}} left in this stage',
   },
   gallery: {
     importA11y: 'Import photos into input',

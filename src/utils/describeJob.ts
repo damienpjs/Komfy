@@ -67,6 +67,8 @@ const LTX_RENDER = 'KomfyLTX25MLX';
 const LTX_UPSCALE = 'KomfyLTX25UpscaleMLX';
 /** The nodes' "no LoRA" value. */
 const NO_LORA = 'None';
+/** Length of a references render left to 0 (the node's REFS_DEFAULT_SECONDS). */
+const REFS_DEFAULT_SECONDS = 5;
 
 type Conn = [string, number];
 
@@ -215,7 +217,12 @@ function describeLtx(graph: PromptGraph, ltx: PromptNode[], summary: JobSummary)
     summary.height = asNumber(inputs.height);
     summary.fitToImage = asFlag(inputs.fit_to_image) && isConn(inputs.first_image);
     summary.video = {
-      duration: voice ? undefined : asNumber(inputs.duration),
+      // ic-lora predicts no duration: with references, 0 renders the default.
+      duration: voice
+        ? undefined
+        : refs && (asNumber(inputs.duration) ?? 0) <= 0
+          ? REFS_DEFAULT_SECONDS
+          : asNumber(inputs.duration),
       frameRate: asNumber(inputs.frame_rate),
       voice,
       // References and a voice always render audio (the node ignores the flag).

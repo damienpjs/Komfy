@@ -705,6 +705,8 @@ export default {
     nodeCount_one: '{{count}} nœud',
     nodeCount_other: '{{count}} nœuds',
     video: 'Vidéo',
+    videoSeconds: '{{seconds}} s',
+    videoFps: '{{fps}} i/s',
     videoVoice: 'durée de la voix',
     videoAuto: 'durée déduite du prompt',
     videoAudio: 'audio',
@@ -1104,6 +1106,7 @@ export default {
     phaseSaving: 'Enregistrement',
     phaseWorking: 'En cours',
     etaDenoising: '~{{eta}} de débruitage restant',
+    etaStage: '~{{eta}} restant pour cette passe',
   },
   gallery: {
     importA11y: 'Importer des photos dans input',

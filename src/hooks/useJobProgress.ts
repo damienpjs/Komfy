@@ -69,15 +69,18 @@ export function formatEta(sec: number): string {
 
 /**
  * "~2:10 left", or null until measurable. An LTX render (it reports phases)
- * says "of denoising": its estimate covers the current stage's steps, and
- * the model loading and VAE decode after it add minutes it cannot predict.
+ * says what the estimate covers: the current stage's steps only ("in this
+ * stage" when another one follows, "of denoising" for the last or only
+ * one), since the model loading and VAE decode add minutes it cannot predict.
  */
 export function etaLabel(t: TFunction, progress: JobProgress): string | null {
   if (progress.etaSec == null) return null;
   const eta = formatEta(progress.etaSec);
-  return progress.phase != null
-    ? t('job.etaDenoising', { eta })
-    : t('job.etaRemaining', { eta });
+  const phase = progress.phase;
+  if (phase == null) return t('job.etaRemaining', { eta });
+  return phase.stage != null && phase.stage < (phase.stages ?? 1)
+    ? t('job.etaStage', { eta })
+    : t('job.etaDenoising', { eta });
 }
 
 /** `promptId` null: the job Komfy follows, whichever it is. */

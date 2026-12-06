@@ -191,9 +191,12 @@ make it read like a KREA2 job in the app:
   live thumbnail and the desktop front-end show them unchanged.
 
 Previews keep the VAE decoder loaded next to the transformer through
-denoising (the CLI warns about it), which raises the peak memory. They follow ComfyUI's `--preview-method`
-(`none` turns them off with the KSampler previews), are skipped with
-`low_ram`, and `KOMFY_LTX_MLX_PREVIEW=0` turns them off for this node only.
+denoising (the CLI warns about it), which raises the peak memory. So they
+are on for the render node only: the x2 upscale already runs near the
+memory limit. `KOMFY_LTX_MLX_PREVIEW` sets it: `render` (default), `all`
+(the upscale too) or `off`. They also follow ComfyUI's `--preview-method`
+(`none` turns them off with the KSampler previews) and are skipped with
+the memory levers, `low_ram` and `tile_frames` above 1.
 
 ## Install
 

@@ -112,11 +112,11 @@ function videoLine(t: TFunction, job: JobSummary): string | undefined {
     : video.duration === 0
       ? t('graph.videoAuto')
       : video.duration != null
-        ? `${video.duration} s`
+        ? t('graph.videoSeconds', { seconds: video.duration })
         : null;
   return [
     length,
-    video.frameRate != null ? `${video.frameRate} fps` : null,
+    video.frameRate != null ? t('graph.videoFps', { fps: video.frameRate }) : null,
     video.audio ? t('graph.videoAudio') : t('graph.videoMute'),
     video.keyframes > 0 ? t('graph.keyframes', { count: video.keyframes }) : null,
   ]
