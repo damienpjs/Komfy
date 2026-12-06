@@ -1,0 +1,84 @@
+# Checks of every pull request to develop. Device tests and real renders
+# (KREA 2, LTX 2.5) need the Mac and ComfyUI: they stay out of CI, cf.
+# README §Tests and CI.
+name: CI
+
+on:
+  pull_request:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Types, lint, i18n, Expo doctor
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run test:i18n
+      - run: npm run doctor
+
+  app-tests:
+    name: App tests and coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Fails under 90 % of lines or statements in src/workflows or src/api
+      # (coverageThreshold in jest.config.js).
+      - run: npx jest --ci --coverage
+      - name: Coverage of the PR base
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add ../base "$BASE_SHA"
+          if [ ! -f ../base/jest.config.js ]; then
+            echo "The base has no tests yet: nothing to compare against."
+            exit 0
+          fi
+          if git diff --quiet "$BASE_SHA" HEAD -- package-lock.json; then
+            ln -s "$PWD/node_modules" ../base/node_modules
+          else
+            (cd ../base && npm ci)
+          fi
+          (cd ../base && npx jest --ci --coverage --coverageThreshold='{}' --coverageReporters=json-summary)
+          cp ../base/coverage/coverage-summary.json "$RUNNER_TEMP/base-summary.json"
+      - name: No coverage drop in hooks, stores and utils
+        run: node scripts/coverage-gate.mjs coverage/coverage-summary.json "$RUNNER_TEMP/base-summary.json"
+
+  server-tests:
+    name: Server packs (ruff, pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: server/requirements-test.txt
+      - run: pip install -r server/requirements-test.txt
+      - run: ruff check server
+      - run: pytest server/tests
