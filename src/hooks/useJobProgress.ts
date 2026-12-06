@@ -3,10 +3,13 @@
  * percentage, steps, elapsed time and the estimate of the time left.
  * Fine progress only exists for jobs Komfy queued (WS routing by sid);
  * otherwise `fine` is false and only the elapsed time is known.
+ * An LTX render also reports its phase (komfy.phase): outside the denoising
+ * stages there is no step count, so `fine` is false there too.
  */
 
+import type { TFunction } from 'i18next';
 import { useEffect, useRef, useState } from 'react';
-import { useExecution } from '../store/execution';
+import { useExecution, type JobPhase } from '../store/execution';
 
 export interface JobProgress {
   /** The WS events of this job reach the app. */
@@ -21,6 +24,35 @@ export interface JobProgress {
   elapsedMs: number;
   /** Seconds left at the current rate, null until measurable. */
   etaSec: number | null;
+  /** What the node is doing, when it says (LTX renders), else null. */
+  phase: JobPhase | null;
+}
+
+/**
+ * Readable phase: "Stage 1/2" for a denoising pass of a multi-stage plan,
+ * otherwise the phase's name ("Decoding the video"). An unknown phase from a
+ * newer server reads as plain "Working".
+ */
+export function phaseLabel(t: TFunction, phase: JobPhase): string {
+  if (phase.name === 'denoising' && phase.stage != null && (phase.stages ?? 1) > 1) {
+    return t('job.phaseStage', { stage: phase.stage, stages: phase.stages });
+  }
+  switch (phase.name) {
+    case 'prepare':
+      return t('job.phasePrepare');
+    case 'loading':
+      return t('job.phaseLoading');
+    case 'encoding':
+      return t('job.phaseEncoding');
+    case 'denoising':
+      return t('job.phaseDenoising');
+    case 'decoding':
+      return t('job.phaseDecoding');
+    case 'saving':
+      return t('job.phaseSaving');
+    default:
+      return t('job.phaseWorking');
+  }
 }
 
 export function formatClock(ms: number): string {
@@ -33,6 +65,19 @@ export function formatEta(sec: number): string {
   const s = Math.max(0, Math.round(sec));
   if (s < 60) return `${s} s`;
   return formatClock(s * 1000);
+}
+
+/**
+ * "~2:10 left", or null until measurable. An LTX render (it reports phases)
+ * says "of denoising": its estimate covers the current stage's steps, and
+ * the model loading and VAE decode after it add minutes it cannot predict.
+ */
+export function etaLabel(t: TFunction, progress: JobProgress): string | null {
+  if (progress.etaSec == null) return null;
+  const eta = formatEta(progress.etaSec);
+  return progress.phase != null
+    ? t('job.etaDenoising', { eta })
+    : t('job.etaRemaining', { eta });
 }
 
 /** `promptId` null: the job Komfy follows, whichever it is. */
@@ -54,12 +99,12 @@ export function useJobProgress(promptId: string | null): JobProgress {
   }, []);
 
   // ETA: average rate (steps/s) since the first measured step of the current
-  // node, extrapolated to the remaining steps; resets on every node change
-  // or sampler reset.
+  // node (or LTX stage), extrapolated to the remaining steps; resets on every
+  // node or stage change and on a sampler reset.
   const etaRef = useRef<{ key: string; at: number; value: number } | null>(null);
   let etaSec: number | null = null;
   if (isOurs && exec.max > 0 && exec.value > 0) {
-    const key = `${id}:${exec.node}`;
+    const key = `${id}:${exec.node}:${exec.phase?.stage ?? ''}`;
     const anchor = etaRef.current;
     if (!anchor || anchor.key !== key || exec.value < anchor.value) {
       etaRef.current = { key, at: now, value: exec.value };
@@ -81,5 +126,6 @@ export function useJobProgress(promptId: string | null): JobProgress {
     node: isOurs ? exec.node : null,
     elapsedMs: now - since,
     etaSec,
+    phase: isOurs && exec.phase?.node === exec.node ? exec.phase : null,
   };
 }

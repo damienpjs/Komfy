@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import type { QueueEntry } from '../api/types';
-import { formatClock, formatEta, useJobProgress } from '../hooks/useJobProgress';
+import { etaLabel, formatClock, phaseLabel, useJobProgress } from '../hooks/useJobProgress';
 import { jobInfo } from '../hooks/useQueue';
 import { useExecution } from '../store/execution';
 import { useSettings } from '../store/settings';
@@ -59,12 +59,17 @@ export function CurrentJobCard({
 
   const clock = formatClock(progress.elapsedMs);
   const elapsed = t('job.elapsed', { time: clock });
-  const etaText =
-    progress.etaSec != null ? t('job.etaRemaining', { eta: formatEta(progress.etaSec) }) : null;
+  const etaText = etaLabel(t, progress);
   const step = fine ? t('job.stepOf', { value: progress.value, max: progress.max }) : null;
-  // The node's type ("KSampler") says more than its id in the graph.
+  // What runs: the phase when the node reports one (an LTX render: "Stage
+  // 1/2", "Decoding the video"), else the node's type ("KSampler"), which
+  // says more than its id in the graph.
   const nodeName =
-    progress.node != null ? (graph[progress.node]?.class_type ?? progress.node) : null;
+    progress.phase != null
+      ? phaseLabel(t, progress.phase)
+      : progress.node != null
+        ? (graph[progress.node]?.class_type ?? progress.node)
+        : null;
   const meta =
     nodeName != null
       ? [

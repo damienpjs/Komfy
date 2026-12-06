@@ -1,20 +1,21 @@
 /**
  * Generic rendering of an API graph's "recipe" (best-effort extraction via
- * describeJob): model, copyable prompts, seed, sampling, dimensions, LoRAs,
- * node count. Shared between the queue job detail (JobDetailSheet) and the
- * unknown-workflow image sheet (RemixSheet).
+ * describeJob): model, copyable prompts, seed, sampling, dimensions, video
+ * settings (LTX 2.5), LoRAs, node count. Shared between the queue job detail
+ * (JobDetailSheet) and the unknown-workflow image sheet (RemixSheet).
  */
 
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import type { PromptGraph } from '../api/types';
 import { useToast } from '../store/toast';
 import { radii, spacing, typography } from '../theme/tokens';
 import { makeStyles, useTheme } from '../theme/theme';
-import { describeJob } from '../utils/describeJob';
+import { describeJob, type JobSummary } from '../utils/describeJob';
 import { loraDirName, loraDisplayName } from '../utils/pathTree';
 
 export interface RowAction {
@@ -102,6 +103,35 @@ function PromptBlock({
   );
 }
 
+/** "5 s · 24 fps · audio" for an LTX 2.5 render, else undefined. */
+function videoLine(t: TFunction, job: JobSummary): string | undefined {
+  const video = job.video;
+  if (video == null) return undefined;
+  const length = video.voice
+    ? t('graph.videoVoice')
+    : video.duration === 0
+      ? t('graph.videoAuto')
+      : video.duration != null
+        ? `${video.duration} s`
+        : null;
+  return [
+    length,
+    video.frameRate != null ? `${video.frameRate} fps` : null,
+    video.audio ? t('graph.videoAudio') : t('graph.videoMute'),
+    video.keyframes > 0 ? t('graph.keyframes', { count: video.keyframes }) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** Sampling row: steps/CFG/sampler, or the fixed plan of an LTX 2.5 render. */
+function samplingLine(t: TFunction, job: JobSummary): string | undefined {
+  if (job.plan != null) return t(`graph.plan_${job.plan}`);
+  return job.steps != null
+    ? `${job.steps} steps · CFG ${job.cfg ?? '?'} · ${job.sampler ?? '?'}/${job.scheduler ?? '?'}`
+    : undefined;
+}
+
 /** Parameter rows extracted from the graph (no container: place inside a
  *  parent that handles spacing, e.g. a ScrollView `gap`). */
 export function GraphSummary({
@@ -145,19 +175,17 @@ export function GraphSummary({
         mono
         action={seedAction}
       />
-      <Row
-        label={t('graph.sampling')}
-        value={
-          job.steps != null
-            ? `${job.steps} steps · CFG ${job.cfg ?? '?'} · ${job.sampler ?? '?'}/${job.scheduler ?? '?'}`
-            : undefined
-        }
-      />
+      <Row label={t('graph.sampling')} value={samplingLine(t, job)} />
       <Row
         label={t('graph.dimensions')}
-        value={job.width != null ? `${job.width} × ${job.height}` : undefined}
+        value={
+          job.width != null
+            ? `${job.width} × ${job.height}${job.fitToImage ? ` · ${t('graph.fitToImage')}` : ''}`
+            : undefined
+        }
         mono
       />
+      <Row label={t('graph.video')} value={videoLine(t, job)} />
 
       {job.loras.length > 0 && (
         <View style={styles.block}>
