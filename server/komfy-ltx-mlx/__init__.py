@@ -10,8 +10,10 @@ history, gallery, remix) and delegates the generation itself to the
   - the child process returns every byte to the OS when it exits, which an
     in-process MLX pipeline would not guarantee;
   - tqdm progress from the child is parsed into ComfyUI's progress bar (so
-    the Komfy queue shows a real percentage), and an Interrupt from the app
-    terminates the child's whole process group.
+    the Komfy queue shows a real percentage), its stepwise previews into the
+    bar's preview and its phase markers into `komfy.phase` messages (cf.
+    _send_phase, _run), and an Interrupt from the app terminates the child's
+    whole process group.
 
 `KomfyLTX25MLX` covers four Komfy workflows, always on the distilled plan:
 no image = text to video, `first_image` = image to video, `first_image` +
@@ -89,6 +91,12 @@ PACK_MARKERS = ("split_model.json", "embedded_config.json")
 # launchd agent or the Komfy supervisor often has a bare PATH.
 EXTRA_PATH = ["/opt/homebrew/bin", "/usr/local/bin"]
 TQDM_RE = re.compile(r"(\d+)/(\d+)\s*\[")
+# Phase markers the CLI prints around each step ("[Encoding prompt] ...").
+PHASE_RE = re.compile(r"^\[([^\]]+)\] \.\.\.\s*$")
+# Stepwise preview files: seed_<seed>[_s<stage>]_step<k>of<n>.webp.
+PREVIEW_RE = re.compile(r"_step(\d+)of(\d+)\.webp$")
+# Custom WS event telling the app what the render is doing (cf. _send_phase).
+PHASE_EVENT = "komfy.phase"
 # Voice to video: the a2v wrapper that fuses a LoRA (a2v has no --lora flag).
 A2V_LORA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "a2v_lora.py")
 VOICE_MAX_SECONDS = 20.0
@@ -493,6 +501,110 @@ def _extract_frame(video, index, png, env):
 
 
 # --------------------------------------------------------------------------
+# Live feedback: phases and previews
+# --------------------------------------------------------------------------
+
+def _send_phase(phase, stage=None, stages=None):
+    """Tells the client that submitted the job what the render is doing:
+    `{"prompt_id", "node", "phase", "stage"?, "stages"?}` as a
+    `komfy.phase` WS message, routed like ComfyUI's own `progress` (to the
+    submitting sid). The phases: prepare, loading, encoding, denoising (one
+    per stage), decoding, saving. A KSampler needs none of this: its steps
+    are the whole job. Here the denoising is a fraction of it, the rest
+    (Gemma, the 22B transformer, the VAE decode) has no step count, and the
+    app would otherwise sit on a finished bar for minutes. Best effort: a
+    ComfyUI without these internals just gets no phases."""
+    try:
+        from server import PromptServer
+        srv = PromptServer.instance
+        try:
+            from comfy_execution.utils import get_executing_context
+            ctx = get_executing_context()
+        except ImportError:
+            ctx = None
+        data = {
+            "prompt_id": ctx.prompt_id if ctx else srv.last_prompt_id,
+            "node": ctx.node_id if ctx else srv.last_node_id,
+            "phase": phase,
+        }
+        if stage is not None:
+            data["stage"], data["stages"] = stage, stages
+        srv.send_sync(PHASE_EVENT, data, srv.client_id)
+    except Exception as e:  # noqa: BLE001 (feedback must never fail a render)
+        print(f"[komfy-ltx-mlx] phase not sent: {e}")
+
+
+def _child_phase(label):
+    """Phase of a CLI marker ("Loading transformer (x)" -> loading), or None."""
+    low = label.lower()
+    if low.startswith(("loading", "attaching")):
+        return "loading"
+    if low.startswith("encoding"):
+        return "encoding"
+    if low.startswith("decoding"):
+        return "decoding"
+    return None
+
+
+def _previews_wanted(low_ram):
+    """Stepwise previews, unless ComfyUI runs with --preview-method none (the
+    switch that turns the KSampler previews off too), KOMFY_LTX_MLX_PREVIEW
+    is 0, or low_ram is on: the CLI then keeps the VAE decoder resident
+    through denoising, which raises the peak memory low_ram is there to cut."""
+    if low_ram:
+        return False
+    if os.environ.get("KOMFY_LTX_MLX_PREVIEW", "1").strip().lower() in ("0", "false", "no", "off"):
+        return False
+    try:
+        from comfy.cli_args import LatentPreviewMethod, args
+        return args.preview_method != LatentPreviewMethod.NoPreviews
+    except Exception:  # noqa: BLE001
+        return True
+
+
+def _preview_flags(folder):
+    """CLI flags writing one still per denoising step into `folder`: the
+    middle frame of the clip (one latent frame decodes to one picture, the
+    cheapest preview; frame 0 of an image to video is the source image)."""
+    return ["--stepwise-image-output-dir", folder, "--stepwise-frames", "1"]
+
+
+def _preview_size():
+    try:
+        from comfy.cli_args import args
+        return int(args.preview_size)
+    except Exception:  # noqa: BLE001
+        return 512
+
+
+def _newest_preview(folder, seen):
+    """(name, step, steps) of the newest preview not yet `seen`, or None. A
+    file is renamed into place once complete (the CLI writes `x.webp.tmp`
+    first), so whatever ends in .webp is whole. Names sort by stage, then
+    step."""
+    try:
+        names = [n for n in os.listdir(folder) if n.endswith(".webp") and n not in seen]
+    except OSError:
+        return None
+    for name in sorted(names, reverse=True):
+        m = PREVIEW_RE.search(name)
+        if m:
+            return name, int(m.group(1)), int(m.group(2))
+    return None
+
+
+def _read_preview(path):
+    """First frame of a preview as an RGB PIL image, or None."""
+    try:
+        with Image.open(path) as img:
+            img.seek(0)
+            return img.convert("RGB")
+    except (OSError, ValueError) as e:
+        print(f"[komfy-ltx-mlx] preview unreadable: {e}")
+        return None
+
+
+# --------------------------------------------------------------------------
 # Node
 # --------------------------------------------------------------------------
 
@@ -685,6 +797,7 @@ class KomfyLTX25MLX:
 
         tmpdir = tempfile.mkdtemp(prefix="komfy-ltx-", dir=folder_paths.get_temp_directory())
         try:
+            _send_phase("prepare")
             env = _child_env()
             frames = _frames_for(duration, frame_rate) if duration > 0 else None
             if refs and frames is None:
@@ -750,15 +863,21 @@ class KomfyLTX25MLX:
                 cmd += ["--low-ram"]
             if tile_frames > 1 and not refs and voice is None:
                 cmd += ["--tile-frames", str(tile_frames)]
+            previews = os.path.join(tmpdir, "previews") if _previews_wanted(low_ram) else None
+            if previews:
+                cmd += _preview_flags(previews)
 
             print("[komfy-ltx-mlx] " + shlex.join(cmd))
             mm.unload_all_models()
             mm.soft_empty_cache()
 
-            _run(cmd, env, tmpdir)
+            # The distilled plan (generate, a2v) runs two denoising stages,
+            # half size then full size; the references' recipe runs one.
+            _run(cmd, env, tmpdir, stages=1 if "--single-stage" in cmd else 2, preview_dir=previews)
 
             if not os.path.isfile(raw_out):
                 raise RuntimeError(f"ltx-2-mlx exited without writing {raw_out}")
+            _send_phase("saving")
             _finalize(raw_out, out_path, komfy_graph, env)
 
             results = [{"filename": stem + ".mp4", "subfolder": subfolder, "type": "output"}]
@@ -857,6 +976,7 @@ class KomfyLTX25UpscaleMLX:
 
         tmpdir = tempfile.mkdtemp(prefix="komfy-ltx-up-", dir=folder_paths.get_temp_directory())
         try:
+            _send_phase("prepare")
             env = _child_env()
             source = video.get_stream_source()
             if not isinstance(source, str):
@@ -883,13 +1003,17 @@ class KomfyLTX25UpscaleMLX:
             cmd += ["--video-conditioning", source, "1.0", "--output", raw_out]
             if low_ram:
                 cmd += ["--low-ram"]
+            previews = os.path.join(tmpdir, "previews") if _previews_wanted(low_ram) else None
+            if previews:
+                cmd += _preview_flags(previews)
 
             print("[komfy-ltx-mlx] " + shlex.join(cmd))
             mm.unload_all_models()
             mm.soft_empty_cache()
-            _run(cmd, env, tmpdir)
+            _run(cmd, env, tmpdir, stages=1, preview_dir=previews)
             if not os.path.isfile(raw_out):
                 raise RuntimeError(f"ltx-2-mlx exited without writing {raw_out}")
+            _send_phase("saving")
             _finalize(raw_out, out_path, komfy_graph, env, audio_from=source)
             results = [{"filename": stem + ".mp4", "subfolder": subfolder, "type": "output"}]
             from comfy_api.input_impl import VideoFromFile
@@ -899,7 +1023,12 @@ class KomfyLTX25UpscaleMLX:
             shutil.rmtree(tmpdir, ignore_errors=True)
 
 
-def _run(cmd, env, cwd):
+def _run(cmd, env, cwd, stages=1, preview_dir=None):
+    """Runs the CLI, its tqdm bars feeding ComfyUI's progress bar. Also
+    reports the phases (_send_phase: one `denoising` per stage, out of
+    `stages`) and, with `preview_dir` (the CLI's stepwise output), sends each
+    new still as the progress bar's preview: the same binary frame a
+    KSampler sends, so the app's live thumbnail works unchanged."""
     proc = subprocess.Popen(
         cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, cwd=cwd,
         start_new_session=True,
@@ -908,33 +1037,80 @@ def _run(cmd, env, cwd):
     reader = threading.Thread(target=_read_stream, args=(proc.stdout, lines), daemon=True)
     reader.start()
 
-    tail, pbar, bar_total, bar_n, done = [], None, None, -1, False
+    tail, done = [], False
+    bar = {"pbar": None, "total": None, "n": -1}
+    denoise = {"stage": 0, "total": None, "n": -1}
+    seen, preview_size = set(), _preview_size()
+
+    def update(n, total, preview=None):
+        # A bar restarts at 0; a lower step otherwise is a line read after
+        # the still of the step past it, already sent.
+        if bar["pbar"] is None or total != bar["total"] or (n == 0 and bar["n"] > 0):
+            bar.update(pbar=comfy.utils.ProgressBar(total), total=total, n=-1)
+        elif n < bar["n"]:
+            return False
+        if n != bar["n"] or preview is not None:
+            bar["pbar"].update_absolute(n, total, preview)
+            bar["n"] = n
+            return True
+        return False
+
+    def send_preview():
+        """Sends the newest still, as the progress of its step. Called before
+        every line: a step's still is written just before its tqdm line, so
+        it goes out with that step, and the last one before the phase that
+        follows (it would otherwise put a full bar back over the decode). A
+        still whose step count is not the current stage's (the next stage's
+        first, ahead of its "0/N" line) waits for its stage."""
+        if not preview_dir or denoise["total"] is None:
+            return
+        newest = _newest_preview(preview_dir, seen)
+        if newest is None or newest[2] != denoise["total"]:
+            return
+        name, step, steps = newest
+        seen.update(n for n in os.listdir(preview_dir) if n <= name)
+        picture = _read_preview(os.path.join(preview_dir, name))
+        if picture is not None:
+            update(step, steps, ("JPEG", picture, preview_size))
+
+    def handle(line):
+        send_preview()
+        m = TQDM_RE.search(line)
+        if m:
+            n, total = int(m.group(1)), int(m.group(2))
+            if "Denoising" in line:
+                if total != denoise["total"] or n < denoise["n"]:
+                    denoise["stage"] += 1
+                    _send_phase("denoising", denoise["stage"], max(stages, denoise["stage"]))
+                denoise.update(total=total, n=n)
+            if update(n, total):
+                print(f"[komfy-ltx-mlx] {line.strip()}")
+            return
+        phase = PHASE_RE.match(line.strip())
+        if phase and _child_phase(phase.group(1)):
+            _send_phase(_child_phase(phase.group(1)))
+        print(f"[komfy-ltx-mlx] {line.rstrip()}")
+        tail.append(line.rstrip())
+        del tail[:-LOG_TAIL]
+
     try:
         while not done:
             if mm.processing_interrupted():
                 _terminate(proc)
                 raise mm.InterruptProcessingException()
+            batch = []
             try:
-                line = lines.get(timeout=0.25)
+                batch.append(lines.get(timeout=0.25))
+                while True:
+                    batch.append(lines.get_nowait())
             except queue.Empty:
-                continue
-            if line is None:
-                done = True
-                continue
-            m = TQDM_RE.search(line)
-            if m:
-                n, total = int(m.group(1)), int(m.group(2))
-                if total != bar_total or n < bar_n:
-                    pbar, bar_total = comfy.utils.ProgressBar(total), total
-                    bar_n = -1
-                if n != bar_n:
-                    pbar.update_absolute(n, total)
-                    bar_n = n
-                    print(f"[komfy-ltx-mlx] {line.strip()}")
-                continue
-            print(f"[komfy-ltx-mlx] {line.rstrip()}")
-            tail.append(line.rstrip())
-            del tail[:-LOG_TAIL]
+                pass
+            for line in batch:
+                if line is None:
+                    done = True
+                    break
+                handle(line)
+            send_preview()
         proc.wait()
     except BaseException:
         if proc.poll() is None:
