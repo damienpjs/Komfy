@@ -1,9 +1,18 @@
-# Komfy — MVP Roadmap
+# Komfy roadmap
 
 Mobile remote (iOS/Android) for the local ComfyUI pipeline (reference machine: MacBook Pro M3 Max 64 GB, MPS backend).
 
 **Repo**: `komfy` · **Suggested working directory**: `~/komfy`
-**Stack**: React Native + Expo (TypeScript) · **Network**: Tailscale only (see Security)
+**Stack**: React Native + Expo SDK 54 (TypeScript) · **Network**: Tailscale only (see Security)
+
+## Where `develop` stands (2026-12-06)
+
+- **MVP (Sprints 1–5) shipped**, minus the on-device journeys and the first EAS Update publish, still open below.
+- **20 embedded workflows** in 5 catalogue sections: image (Krea 2), zones, frame and resolution, video (LTX 2.5 + VoxCPM2 voice), text (prompt writing). Full list in [Workflow catalogue](#workflow-catalogue).
+- **Post-MVP shipped**: the supervisor (remote on/off, live console, QR pairing), video and voice through out-of-process nodes (`komfy-ltx-mlx`, `komfy-voxcpm`, `komfy-faces`), the two-character video upscale, the prompt library and per-workflow presets, light and dark themes.
+- **Under re-evaluation**: runtime workflow import (node values are not recomputed correctly on import). Fix or removal pending, see [Next steps](#next-steps).
+- **Daily install**: native Release build on the iPhone (`npm run native`, free personal team). The Expo Go + EAS Update path is documented but was never configured.
+- **`main` lags behind**: last merge 2026-09-14 (PR #12), 120 commits on `develop` since.
 
 ---
 
@@ -75,13 +84,13 @@ What we do **not** do (useless here): HTTPS/certificates (the tunnel already enc
 
 ## Sprint 0 — Setup & checks (½ day)
 
-- [ ] Create `~/Developer/komfy`, `git init`, private GitHub repo `komfy`.
-- [ ] `npx create-expo-app komfy --template` (TypeScript), Expo Router.
-- [ ] Install/validate Tailscale on the server machine + iPhone/Android; note the server's Tailscale IP.
-- [ ] Launch ComfyUI with `--listen <tailscale-ip>`; verify from the phone (Tailscale active): `http://100.x.y.z:8188/queue` answers. Also verify the port is **not** reachable through the regular LAN IP.
-- [ ] Confirm the output folder path and that `--base-directory` / `--output-directory` points to it (on the maintainer's machine, the iCloud "ComfyUI" volume).
-- [ ] Manually test the endpoints in the table above (curl/Postman) and record the real responses in `docs/api-notes.md` — **do not code the client on assumptions**.
-- [ ] Minimal CI: `tsc --noEmit` + ESLint in pre-commit (husky) or a GitHub Action.
+- [x] Create `~/Developer/komfy`, `git init`, private GitHub repo `komfy`.
+- [x] `npx create-expo-app komfy --template` (TypeScript), Expo Router.
+- [x] Install/validate Tailscale on the server machine + iPhone/Android; note the server's Tailscale IP.
+- [x] Launch ComfyUI with `--listen <tailscale-ip>`; verify from the phone (Tailscale active): `http://100.x.y.z:8188/queue` answers. Also verify the port is **not** reachable through the regular LAN IP. (the off-tailnet check is still open, tracked in Sprint 5.)
+- [x] Confirm the output folder path and that `--base-directory` / `--output-directory` points to it (on the maintainer's machine, the iCloud "ComfyUI" volume).
+- [x] Manually test the endpoints in the table above (curl/Postman) and record the real responses in `docs/api-notes.md` — **do not code the client on assumptions**.
+- [ ] Minimal CI: `tsc --noEmit` + ESLint in pre-commit (husky) or a GitHub Action. Still open on 2026-12-06: no `.github/` workflow, no hook, see [Next steps](#next-steps).
 
 **Deliverable**: empty Expo app building on the phone (Expo Go), `docs/api-notes.md` filled in.
 
@@ -124,7 +133,7 @@ Core of the MVP UX.
 - [x] **(beyond the initial roadmap, 2026-10-13)** `krea2-draw-replace` workflow: the hand-drawn mask of `inpaint-draw` fed into the crop-and-regenerate pass of Detect & Replace (`GrowMask` → `MaskToSEGS` → `DetailerForEach`). **Why:** sampling the whole image dilutes the prompt over a small painted area, and Detect & Replace only covers what an Ultralytics detector can find. Each separate stroke is cropped (crop factor), regenerated at the detail resolution (512–1280, default 1024) and pasted back; Krea 2 Turbo defaults (8 steps, CFG 1, euler/simple).
 - [x] **(beyond the initial roadmap, 2026-08-14)** `krea2-edit` workflow: instruction-driven edit (Krea2 Edit nodes — the source is a reference, the prompt describes the change, no mask). Two additions it needed, both generic: **fixed LoRAs** (`LorasField.fixed`) for the identity-edit weights the workflow is built around — inserted at the head of the chain at patch time rather than frozen as a graph node, so the remix absorption does not turn them back into a removable user LoRA — and an **output canvas computed from the source image** (`ImageResizeKJv2` INT outputs wired into the empty latent: source size, a 1/2 MP budget on the source ratio, or manual). Auto and manual share the same wiring, only widget values differ, so every render remixes back.
 - [x] **(beyond the initial roadmap, 2026-11-11)** `krea2-outpaint` workflow ("Outpainting with Krea 2"): grows the canvas on any side through a new `outpaint` field (drag handles on a plan, live pixel counts, ratio and zoom presets, anchor grid, working budget 1/1.5/2 MP). Built on the Krea 2 AnyPaint nodes + LoRA (fixed LoRA, Turbo 8 steps, euler/simple, CFG 1). **Why AnyPaint:** the Identity Edit card calls outpainting unreliable, LanPaint degrades on distilled models, the registered-outpaint LoRA grows one axis per pass. Large photos are sampled at the working budget, then the original pixels are pasted back at source resolution, inset past the seam redraw band (a fade inside the band left a ghost in the first render). Server renders validated; the editor's gestures are still to check on device.
-- [ ] Integrate 2 real workflows — **1/2 done**: KREA2 Turbo t2i embedded (validated against /object_info). The 2nd (Detect & Replace?) remains to be provided.
+- [x] Integrate 2 real workflows. Amended (2026-12-06): far exceeded, 20 embedded workflows on `develop`, each validated against `/object_info` (see [Workflow catalogue](#workflow-catalogue)).
 
 **Deliverable**: queue a job from the phone, watch it progress, retrieve the image.
 
@@ -161,7 +170,7 @@ Related (2026-08-05): the file details sheet (swipe up in the full-screen viewer
 - [x] Dark mode (native since Sprint 1), haptics (interrupt, clear, swipe-delete, launch), Komfy icon + splash ("K" as a node graph, generated in assets/images).
 - [ ] **(to do on device)** Final verification: full real journey (queue 3 jobs → follow → delete 1 → interrupt → gallery) on iOS **and** Android, at home **and** on 4G/5G via Tailscale.
 - [x] Security check: no secret in the repo (scan OK). — [ ] **(to do)** port 8188 unreachable outside the tailnet (test from a non-enrolled device).
-- [x] Distribution — **decision: option A (Expo Go + EAS Update)**, zero Xcode, zero paid account: `eas update` publishes the JS bundle, the app launches from Expo Go without a dev server (procedure in the README). Moving to `eas build`/TestFlight (option B, paid Apple Developer account) stays possible without code changes. — [ ] **(to do)** `eas login` + `eas init` + `eas update:configure` + first `eas update`.
+- [x] Distribution — **decision: option A (Expo Go + EAS Update)**, zero Xcode, zero paid account: `eas update` publishes the JS bundle, the app launches from Expo Go without a dev server (procedure in the README). Moving to `eas build`/TestFlight (option B, paid Apple Developer account) stays possible without code changes. — [ ] **(to do)** `eas login` + `eas init` + `eas update:configure` + first `eas update`. Amended (2026-12-06): in practice the app is installed as a native Release build (`npm run native`, since 2026-09-14, free personal team, 7-day expiry), and `app.json` has no EAS `projectId` yet. Option A would also need an SDK upgrade first: the App Store Expo Go only runs the latest SDK, and the app is on 54.
 - [x] README: server setup (ComfyUI flags, Tailscale, listing extension), app setup, EAS Update publishing, adding a new workflow, security, structure.
 
 **Deliverable**: app installed on the phone, usable daily.
@@ -174,15 +183,54 @@ Related (2026-08-05): the file details sheet (swipe up in the full-screen viewer
 - [x] **Live console** — `start-comfy.*` `tee` ComfyUI's output to a per-session `logs/comfyui.log`; the supervisor tails it → in-app terminal (`app/comfy-console.tsx`), so logs stream whether ComfyUI was started from the app **or** by hand (`npm run comfy`).
 - [x] **Server power card** (Settings) — three states (unreachable / off / on) + Turn on/off, driven by `useSupervisor` (health poll); the "went unreachable" transition is caught via `errorUpdatedAt`/`dataUpdatedAt`, not `isError` (react-query keeps stale data).
 - [x] **Pairing** — `npm run pair` prints a `komfy://setup` QR (server URL + supervisor URL + token); scanned in-app (`PairingScanner`, expo-camera — included in Expo Go), pasted, or opened as an OS deep link. Manual entry still works (a bare IP/host gets `:8188`).
+- [x] **(added 2026-11-19 to 2026-11-30)** Attention modes and a `/restart` route, LaunchAgent fixes (interactive job, `/usr/sbin` on the PATH for `lsof`), `npm run supervisor:stop` to stop every running instance, OpenMP pinned to the performance cores in `start-comfy.sh`.
 - [ ] **(to do on device)** Full journey on iOS + Android: pair by QR → turn on → watch console → turn off.
 
 **Deliverable**: turn the ComfyUI server on/off from the phone, with a live console.
+
+## Sprint 7: Video & voice (post-MVP)
+
+Same pattern for every heavy model: a custom node shipped in `server/` runs the engine out of process, ComfyUI stays the only backend (queue, history, gallery, remix). Decisions in [Frozen decisions](#frozen-decisions).
+
+- [x] **LTX 2.5 video** through `komfy-ltx-mlx` and the `ltx-2-mlx` CLI: text, image, image + voice (talking video, optional last image and silence), keyframes from a first to a last image with a timeline and media picker. Character references (Ingredients sheets), stacked LoRAs, recipe embedded in the mp4 so videos remix like images.
+- [x] **x2 video upscale**, then the **two-character upscale** (`ltx25-cast-upscale`, 2026-11-28): one pass per character LoRA, each face merged back from its own pass by `komfy-faces`; the merge alone is offered as "faces only" (`face-composite`).
+- [x] **VoxCPM2 voice** (`komfy-voxcpm`, 2026-11-25): one engine for 30 languages, emotion or tone clip, optional CosyVoice3 voice conversion. Replaced the IndexTTS and XTTS nodes tried the same week.
+- [x] Video-aware library: thumbnails, details sheet (duration, track size), save the paused frame to Photos, "Use in" to chain an output into the next workflow.
+
+**Deliverable**: from the phone, write a line, voice it, turn a still into a talking clip, upscale it with up to two characters.
+
+---
+
+## Workflow catalogue
+
+As grouped on the Create screen (`src/workflows/catalog.ts`). Every manifest lives in `src/workflows/<id>.ts`.
+
+| Section               | Workflows (manifest id)                                                                                   |
+| --------------------- | --------------------------------------------------------------------------------------------------------- |
+| Image (Krea 2)        | `krea2-text2img`, `krea2-img2img`, `krea2-edit`, `krea2-depth`                                            |
+| Zones                 | Repaint family: `krea2-anypaint-inpaint`, `krea2-draw-replace`, `inpaint-draw` · Detect: `krea2-faceswap` |
+| Frame and resolution  | `krea2-outpaint`, `krea2-upscale`                                                                         |
+| Video                 | `ltx25-t2v`, `ltx25-i2v`, `ltx25-a2v`, `ltx25-flf` · `voxcpm-voice` · `ltx25-upscale`, `ltx25-cast-upscale`, `face-composite` |
+| Text                  | `text2prompt`, `krea2-img2prompt` (Ollama, local)                                                         |
+
+---
+
+## Next steps
+
+Proposed order, as of 2026-12-06.
+
+1. **Settle runtime workflow import.** Imported graphs come out with wrong node values. Either fix the recompute or remove the import; removal also takes the manifest editor, "import this recipe" in the gallery, the Imported catalogue section and the README "Adding a workflow" paragraph on it. Until then, the backlog entry below is no longer counted as done.
+2. **Release `develop` to `main`.** 120 commits since 2026-09-14. Tagging stays with the maintainer.
+3. **Minimal CI** (open since Sprint 0): a GitHub Action running `tsc --noEmit` and `npm run lint` on every PR to `develop`. Then unit tests on the pure modules already importable outside React Native (`patch.ts`, `match.ts`, `infer.ts`, `utils/maskRaster.ts` + `utils/png.ts`): `patch.ts` and `match.ts` decide what is queued and what remixes, and nothing covers them today.
+4. **Expo SDK 54 to current (58).** Two config plugins (`withPodsDeploymentTarget`, `withSceneLifecycle`) patch around the iOS 27 SDK; a recent SDK should make them unnecessary, and it is the prerequisite for the Expo Go path. Risk: Reanimated, expo-video and expo-camera majors to re-check on device.
+5. **On-device pass**, one session for every open check: Sprint 5 full journey (iOS and Android), port 8188 from a non-enrolled device, Sprint 6 pairing journey, outpaint editor gestures. Android has never been run beyond declaring the package and permissions.
+6. **Backlog picks** once the above is green: restore from the trash, relaunch a job from the history, raw graph re-queue (depends on step 1).
 
 ---
 
 ## Out of MVP scope (v2 backlog)
 
-~~Image upload into the gallery~~ (done — upload into `input`, now a browsable gallery root alongside `output`) · ~~emptying the trash from the app~~ (done — Settings → Empty trash, permanent, with a file-count/size confirmation) · restoring files from the trash (batch and/or individual) · ~~workflow editing in the app~~ (done 2026-07-17, imported workflows only — manifest editor: rename, relabel/reorder/remove fields, add fields from a graph inspector, auto-detected LoRA fields, manifest JSON export/import to share between phones; embedded workflows stay code) · remote push notifications · multi-server · enriched history with generation parameters · relaunching a job from the history · remixing images whose workflow is not embedded in the app (raw graph re-queue) · ~~server capability check~~ (done 2026-07-16 — Workflows cards flag missing custom nodes/model files against `/object_info/{NodeName}`, cf. api-notes; first step of the "generic app" track) · ~~model choice from the server's installed files~~ (done 2026-07-16 — `model` field kind fed by the target's `/object_info` enum, family `filter`, per-workflow `remember`; the KREA2 workflows' UNet is now pickable) · ~~runtime workflow import~~ (done 2026-07-17 — paste an API-format JSON (Workflows → Import) or import an unknown image's recipe from the gallery; fields inferred (`infer.ts`), LoRA chains absorbed into an editable field, persisted on the phone, remixable, availability-checked).
+~~Image upload into the gallery~~ (done — upload into `input`, now a browsable gallery root alongside `output`) · ~~emptying the trash from the app~~ (done — Settings → Empty trash, permanent, with a file-count/size confirmation) · restoring files from the trash (batch and/or individual) · ~~workflow editing in the app~~ (done 2026-07-17, imported workflows only, so it follows the fate of the import — manifest editor: rename, relabel/reorder/remove fields, add fields from a graph inspector, auto-detected LoRA fields, manifest JSON export/import to share between phones; embedded workflows stay code) · remote push notifications · multi-server · enriched history with generation parameters · relaunching a job from the history · remixing images whose workflow is not embedded in the app (raw graph re-queue) · ~~server capability check~~ (done 2026-07-16 — Workflows cards flag missing custom nodes/model files against `/object_info/{NodeName}`, cf. api-notes; first step of the "generic app" track) · ~~model choice from the server's installed files~~ (done 2026-07-16 — `model` field kind fed by the target's `/object_info` enum, family `filter`, per-workflow `remember`; the KREA2 workflows' UNet is now pickable) · runtime workflow import (**under re-evaluation 2026-12-06**: node values are not recomputed correctly on import, fix or removal pending, see Next steps; first shipped 2026-07-17 — paste an API-format JSON (Workflows → Import) or import an unknown image's recipe from the gallery; fields inferred (`infer.ts`), LoRA chains absorbed into an editable field, persisted on the phone, remixable, availability-checked).
 
 ## Frozen decisions
 
@@ -200,14 +248,16 @@ Related (2026-08-05): the file details sheet (swipe up in the full-screen viewer
 
 ## Repo structure
 
+Curated tree, detailed in the README §Structure.
+
 ```
 komfy/
-├── app/                  # screens (Expo Router): queue, workflows, library (images + prompts), settings
-├── src/
-│   ├── api/              # client.ts, ws.ts, types.ts
-│   ├── workflows/        # API JSON + manifests
-│   ├── store/            # Zustand
-│   └── components/
-├── docs/api-notes.md     # real endpoint responses (Sprint 0)
+├── src/app/              # screens (Expo Router): tabs create · activity · library · settings, then workflow/[id], prompts, comfy-console
+├── src/api/              # client.ts, supervisor.ts, ws.ts, types.ts
+├── src/workflows/        # manifests + frozen API graphs, catalog, patch, match (remix), infer (import)
+├── src/store/ · hooks/ · components/ · i18n/ · theme/ · utils/
+├── server/               # komfy-listing, komfy-ltx-mlx, komfy-faces, komfy-voxcpm, supervisor
+├── scripts/ · plugins/   # launch, pairing, native build · Expo config plugins
+├── docs/api-notes.md     # real endpoint responses (local, git-ignored)
 └── README.md
 ```
