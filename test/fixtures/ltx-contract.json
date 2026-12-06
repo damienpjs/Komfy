@@ -1,0 +1,39 @@
+{
+  "about": "What the app sends the komfy-ltx-mlx node, checked on both sides: by Jest (src/workflows/__tests__/contract.test.ts) and by pytest (server/tests/test_ltx_mlx.py).",
+  "frameGrid": [
+    { "duration": 5, "fps": 24, "frames": 121 },
+    { "duration": 4, "fps": 30, "frames": 121 },
+    { "duration": 0.5, "fps": 24, "frames": 17 },
+    { "duration": 2.5, "fps": 8, "frames": 17 },
+    { "duration": 3.5, "fps": 8, "frames": 33 },
+    { "duration": 10, "fps": 25, "frames": 249 },
+    { "duration": 0.1, "fps": 24, "frames": 9 }
+  ],
+  "keyframes": {
+    "frames": 121,
+    "value": {
+      "opening": " She turns to the window ",
+      "source": "komfy/take_00001.mp4 [output]",
+      "keys": [
+        { "id": "k2", "image": "komfy/b.png [output]", "frame": 80, "strength": 0.6, "prompt": "" },
+        { "id": "k1", "image": "a.png", "frame": 40, "strength": 1, "prompt": " She smiles " }
+      ]
+    },
+    "serialized": "{\"opening\":\"She turns to the window\",\"keys\":[{\"image\":\"a.png\",\"frame\":40,\"strength\":1,\"prompt\":\"She smiles\"},{\"image\":\"komfy/b.png [output]\",\"frame\":80,\"strength\":0.6,\"prompt\":\"\"}],\"source\":\"komfy/take_00001.mp4 [output]\"}",
+    "segments": [
+      ["She turns to the window", 5],
+      ["She smiles", 5],
+      ["The same continuous shot goes on, without a cut.", 6]
+    ]
+  },
+  "extraLoras": {
+    "loras": [
+      { "name": "me.safetensors", "strength": 0.8 },
+      { "name": "style/film.safetensors", "strength": 0.5 },
+      { "name": "grain.safetensors", "strength": 1.2 }
+    ],
+    "lora_name": "me.safetensors",
+    "lora_strength": 0.8,
+    "extra_loras": "[{\"name\":\"style/film.safetensors\",\"strength\":0.5},{\"name\":\"grain.safetensors\",\"strength\":1.2}]"
+  }
+}

@@ -1,0 +1,204 @@
+/** The small pure modules around the manifests. */
+
+import { getWorkflow, workflows } from '..';
+import { CARRIED_KINDS, CATALOG, entryOf, iconOf, isFamily } from '../catalog';
+import { guessClipType, guessCompanionFile } from '../modelCoupling';
+import { isGgufFile, pickVariantFile, variantOf } from '../modelVariant';
+import { mediaRef, nextStepTargets } from '../nextStep';
+import { isNodeLoras, legacyLoras, parseLoraList, patchNodeLoras, readNodeLoras } from '../nodeLoras';
+import { memoryWarnings } from '../preflight';
+import { promptTargets } from '../promptTargets';
+import { withRandomSeeds } from '../requeue';
+import { NO_VOICE, VOXCPM_CLIP_MODE, VOXCPM_SAME_VOICE } from '../voxcpm-voice';
+import type { PromptGraph } from '../../api/types';
+import type { GalleryImage } from '../../hooks/useGallery';
+import type { LorasField, NodeLorasField } from '../types';
+
+describe('catalog', () => {
+  it('lists every embedded workflow exactly once', () => {
+    const ids = CATALOG.flatMap((s) => s.entries.flatMap((e) => e.members.map((m) => m.manifestId)));
+    expect(new Set(ids).size).toBe(ids.length);
+    expect([...ids].sort()).toEqual(workflows.map((w) => w.id).sort());
+  });
+
+  it('resolves entries, families and icons', () => {
+    expect(entryOf('ltx25-i2v')?.key).toBe('video');
+    expect(isFamily(entryOf('ltx25-i2v')!)).toBe(true);
+    expect(isFamily(entryOf('krea2-depth')!)).toBe(false);
+    expect(entryOf('nope')).toBeUndefined();
+    expect(iconOf('ltx25-flf')).toBe('flf');
+    expect(iconOf('nope')).toBe('graph');
+    expect(CARRIED_KINDS.has('image')).toBe(true);
+    expect(CARRIED_KINDS.has('seed')).toBe(false);
+  });
+});
+
+describe('promptTargets', () => {
+  it('offers every workflow with a prompt field, in catalogue order', () => {
+    const targets = promptTargets();
+    const withPrompt = workflows.filter((w) => w.fields.some((f) => f.key === 'prompt')).map((w) => w.id);
+    expect(targets.map((t) => t.manifestId).sort()).toEqual([...withPrompt].sort());
+    const video = targets.find((t) => t.manifestId === 'ltx25-t2v')!;
+    expect(video.mode).toBe('catalog.modes.fromText');
+    expect(targets.find((t) => t.manifestId === 'krea2-text2img')!.mode).toBeUndefined();
+  });
+});
+
+describe('modelCoupling', () => {
+  it('picks the most specific CLIP type whose tokens are all in the model name', () => {
+    expect(guessClipType('qwen_image_2512_bf16.safetensors', ['qwen_image', 'qwen', 'flux'])).toBe('qwen_image');
+    expect(guessClipType('sdxl.safetensors', ['flux', ''])).toBeUndefined();
+    expect(guessClipType('x', undefined)).toBeUndefined();
+  });
+
+  it('picks the companion file sharing the most family tokens, ignoring precision noise', () => {
+    const files = ['qwen_2.5_vl_7b_fp8_scaled.safetensors', 't5xxl_fp16.safetensors'];
+    expect(guessCompanionFile('qwen_image_bf16.safetensors', 'qwen_image', files)).toBe(files[0]);
+    expect(guessCompanionFile('bf16.safetensors', undefined, files)).toBeUndefined();
+    expect(guessCompanionFile('zzz_model', 'zzz', files)).toBeUndefined();
+    expect(guessCompanionFile('qwen', 'qwen', [])).toBeUndefined();
+  });
+});
+
+describe('modelVariant', () => {
+  const files = ['krea2_bf16.safetensors', 'krea2-Q4_K.gguf', 'krea2-Q8_0.gguf'];
+  it('tells the sides apart', () => {
+    expect(isGgufFile('a.GGUF')).toBe(true);
+    expect(variantOf('a.safetensors')).toBe('standard');
+  });
+  it('keeps the current file, then the default, then Q8, then the first', () => {
+    expect(pickVariantFile('gguf', files, 'krea2-Q4_K.gguf', 'krea2_bf16.safetensors')).toBe('krea2-Q4_K.gguf');
+    expect(pickVariantFile('standard', files, 'krea2-Q4_K.gguf', 'krea2_bf16.safetensors')).toBe('krea2_bf16.safetensors');
+    expect(pickVariantFile('gguf', files, 'krea2_bf16.safetensors', 'x')).toBe('krea2-Q8_0.gguf');
+    expect(pickVariantFile('gguf', ['a.gguf', 'b.gguf'], 'x', 'y')).toBe('a.gguf');
+    expect(pickVariantFile('standard', ['a.safetensors'], 'x', 'y')).toBe('a.safetensors');
+    expect(pickVariantFile('gguf', ['a.safetensors'], 'x', 'y')).toBeUndefined();
+  });
+  it('only knows the default without a server list', () => {
+    expect(pickVariantFile('standard', undefined, 'x', 'd.safetensors')).toBe('d.safetensors');
+    expect(pickVariantFile('gguf', undefined, 'x', 'd.safetensors')).toBeUndefined();
+  });
+});
+
+describe('preflight', () => {
+  it('warns on the KREA2 edit settings known to run out of memory', () => {
+    expect(memoryWarnings('krea2-edit', { refs: 1, refBoost: 1.5 })).toEqual([
+      { message: 'preflight.twoRefs' },
+      { message: 'preflight.refBoost' },
+    ]);
+    expect(memoryWarnings('krea2-edit', { refs: 0, refBoost: 1 })).toEqual([]);
+    expect(memoryWarnings('krea2-text2img', { refs: 1 })).toEqual([]);
+  });
+});
+
+describe('requeue', () => {
+  it('redraws literal seeds only, keeping their type', () => {
+    const graph: PromptGraph = {
+      '1': { class_type: 'KSampler', inputs: { seed: 1, steps: 8 } },
+      '2': { class_type: 'RandomNoise', inputs: { noise_seed: '42' } },
+      '3': { class_type: 'KSampler', inputs: { seed: ['9', 0] } },
+      '4': { class_type: 'Note', inputs: { seed: 'abc' } },
+    };
+    const { graph: out, seedsRandomized } = withRandomSeeds(graph);
+    expect(seedsRandomized).toBe(2);
+    expect(typeof out['1'].inputs.seed).toBe('number');
+    expect(out['2'].inputs.noise_seed).toMatch(/^\d+$/);
+    expect(out['3'].inputs.seed).toEqual(['9', 0]);
+    expect(out['4'].inputs.seed).toBe('abc');
+    expect(graph['1'].inputs.seed).toBe(1);
+  });
+});
+
+describe('nodeLoras', () => {
+  const field = getWorkflow('ltx25-t2v')!.fields.find(
+    (f): f is NodeLorasField => f.kind === 'loras' && isNodeLoras(f as LorasField),
+  )!;
+  const { nodeId, name, strength, extra, none } = field.nodeInputs;
+
+  it('parses untrusted lists', () => {
+    expect(parseLoraList('')).toEqual([]);
+    expect(parseLoraList('{bad')).toEqual([]);
+    expect(parseLoraList('{"a":1}')).toEqual([]);
+    expect(parseLoraList([null, 1, { name: '', strength: 1 }, { name: 'a', strength: 'x' }, { name: 'b', strength: '0.5' }])).toEqual([
+      { name: 'b', strength: 0.5 },
+    ]);
+  });
+
+  it('writes the first LoRA on the node inputs and the rest as JSON, then reads them back', () => {
+    const graph: PromptGraph = { [nodeId]: { class_type: 'X', inputs: { [name]: none, [strength]: 1, [extra]: 'stale' } } };
+    const loras = [
+      { name: 'a', strength: 0.5 },
+      { name: 'b', strength: 1.2 },
+    ];
+    patchNodeLoras(graph, field, loras);
+    expect(JSON.parse(graph[nodeId].inputs[extra] as string)).toEqual([{ name: 'b', strength: 1.2 }]);
+    expect(readNodeLoras(graph[nodeId].inputs, field)).toEqual(loras);
+    patchNodeLoras(graph, field, []);
+    expect(graph[nodeId].inputs[extra]).toBeUndefined();
+    patchNodeLoras({}, field, loras);
+    expect(readNodeLoras(undefined, field)).toEqual([]);
+    expect(readNodeLoras({ [name]: 'a', [strength]: 'x' }, { ...field, defaultStrength: 0.7 })).toEqual([{ name: 'a', strength: 0.7 }]);
+  });
+
+  it('reads the values saved before the list existed', () => {
+    const keys = field.legacyKeys!;
+    expect(legacyLoras(field, undefined)).toBeUndefined();
+    expect(legacyLoras(field, { [keys.name]: 3 })).toBeUndefined();
+    expect(legacyLoras(field, { [keys.name]: none })).toEqual([]);
+    expect(legacyLoras(field, { [keys.name]: 'a', [keys.strength]: 0.4 })).toEqual([{ name: 'a', strength: 0.4 }]);
+    expect(legacyLoras(field, { [keys.name]: 'a' })).toEqual([{ name: 'a', strength: 1 }]);
+  });
+});
+
+describe('nextStepTargets', () => {
+  const image = (over: Partial<GalleryImage>): GalleryImage => ({
+    filename: 'a.png',
+    root: 'output',
+    subfolder: 'komfy',
+    path: 'output/komfy/a.png',
+    isVideo: false,
+    ...over,
+  });
+
+  it('passes an output annotated and an input as is', () => {
+    expect(mediaRef(image({}))).toBe('komfy/a.png [output]');
+    expect(mediaRef(image({ root: 'input', subfolder: '' }))).toBe('a.png');
+  });
+
+  it('sends a still to the three LTX image modes', () => {
+    expect(nextStepTargets(image({}), null).map((t) => t.manifestId)).toEqual(['ltx25-i2v', 'ltx25-a2v', 'ltx25-flf']);
+  });
+
+  it('sends a generated voice to the talking video and back as a tone clip', () => {
+    const recipe: PromptGraph = { '1': { class_type: 'KomfyVoxCPM', inputs: { voice: 'Ana', text: ' Hello ' } } };
+    const [talk, tone] = nextStepTargets(image({ isVideo: true, filename: 'v.mp4' }), recipe);
+    expect(talk.values).toEqual({ voice: 'komfy/v.mp4 [output]' });
+    expect(tone.values).toEqual({
+      mode: VOXCPM_CLIP_MODE,
+      tone: 'komfy/v.mp4 [output]',
+      toneFrom: VOXCPM_SAME_VOICE,
+      voice: 'Ana',
+      toneText: 'Hello',
+    });
+    const noVoice = nextStepTargets(image({ isVideo: true }), {
+      '1': { class_type: 'KomfyVoxCPM', inputs: { voice: NO_VOICE, text: '' } },
+    });
+    expect(noVoice[1].values.voice).toBeUndefined();
+  });
+
+  it('carries prompt, LoRA and seed of an LTX clip to the upscales', () => {
+    const recipe: PromptGraph = {
+      '1': { class_type: 'KomfyLTX25MLX', inputs: { prompt: 'a cat', lora_name: 'me.safetensors', seed: 7 } },
+    };
+    const [solo, cast] = nextStepTargets(image({ isVideo: true }), recipe);
+    expect(solo.values).toMatchObject({ prompt: 'a cat', lora: 'me.safetensors' });
+    expect(solo.seeds).toEqual({ seed: 7 });
+    expect(cast.values).toEqual({ video: mediaRef(image({ isVideo: true })), prompt: 'a cat' });
+    const duo = nextStepTargets(image({ isVideo: true }), {
+      ...recipe,
+      '2': { class_type: 'KomfyFaceComposite', inputs: {} },
+    });
+    expect(duo[0].values.lora).toBeUndefined();
+    expect(nextStepTargets(image({ isVideo: true }), null)[0].values).toEqual({ video: mediaRef(image({ isVideo: true })) });
+  });
+});
