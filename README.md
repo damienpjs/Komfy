@@ -355,20 +355,9 @@ the OS camera opens it and applies the setup directly.
 
 ## Adding a workflow
 
-**Without touching the code** (runtime import): Workflows tab → **Import**
-card → paste an API-format JSON (Settings → Dev mode → "Save (API Format)");
-the app infers the form fields (prompts, seeds, dimensions, model files,
-LoRA chains become an editable LoRAs field) and validates the graph against
-the connected server. Also offered from the gallery when an image's recipe
-matches no known workflow ("Import as workflow"). Imported workflows are
-persisted on the phone and remixable like the embedded ones. A long press
-on their card opens Edit / Delete: the editor renames the workflow,
-relabels/reorders/removes fields, adds fields from a graph inspector
-(remaining literal inputs, typed automatically), adds a **LoRAs field** on
-any detected model chain, and copies the manifest JSON — pasting that JSON
-into Import on another phone transfers the workflow as-is.
-
-**As code** (embedded, versioned in the repo):
+Workflows are embedded as code and versioned in the repo (the `add-workflow`
+skill walks through these steps and checks the graph against the live
+`/object_info`):
 
 1. In ComfyUI: Settings → Dev mode → **Save (API Format)**.
 2. Create `src/workflows/<id>.ts`: paste the graph, write the manifest
@@ -445,12 +434,12 @@ project.
 
 ```
 komfy/
-├── src/app/              # screens (Expo Router): (tabs)/queue·workflows·library·settings, workflow/[id]·import·edit·text-result, prompts, ws-log, comfy-console
+├── src/app/              # screens (Expo Router): (tabs)/queue·workflows·library·settings, workflow/[id]·text-result, prompts, ws-log, comfy-console
 ├── src/api/              # client.ts, supervisor.ts, ws.ts (WebSocket), types.ts, queryClient.ts
 ├── src/i18n/             # i18next setup + en/fr dictionaries (default: English)
-├── src/workflows/        # manifests + frozen API graphs, patch.ts, match.ts (remix), requeue.ts, requirements.ts (availability), infer.ts + registry.ts (runtime import)
+├── src/workflows/        # manifests + frozen API graphs, patch.ts, match.ts (remix), requeue.ts, requirements.ts (availability)
 ├── src/components/       # UI (queue cards, pickers, viewer, MaskEditor, OutpaintEditor, ZonesField, SetupWizard, ServerPowerCard, PairingScanner…)
-├── src/store/            # Zustand: settings, connection, supervisor, execution, toast, output/field/batch prefs, customWorkflows + importDraft, generatedPrompts (phone-local prompt library) + presets (named per-workflow form presets, phone-local)
+├── src/store/            # Zustand: settings, connection, supervisor, execution, toast, output/field/batch prefs, generatedPrompts (phone-local prompt library) + presets (named per-workflow form presets, phone-local)
 ├── src/hooks/            # useQueue, useGallery, useLoras, useRemix, useHealthCheck, useSupervisor(+Logs), useAvailability, usePendingPrompts
 ├── src/utils/            # pathTree (explorer), pngMetadata (tEXt chunks), pairing (QR/deep-link setup code), maskRaster + png (JS mask rasterizer/PNG encoder), describeJob, saveToPhotos…
 ├── src/theme/tokens.ts   # style guide — no hardcoded styles elsewhere
