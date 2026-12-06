@@ -68,7 +68,12 @@ Field kinds & manifest contract: [src/workflows/types.ts](../../../src/workflows
 
    Check custom-node classes too (Impact Pack, comfyui-ollama, Custom-Scripts).
 
-6. **Typecheck** — `npx tsc --noEmit` — and `npm run lint`. Fix before handing off.
+6. **Typecheck and test** — `npm run typecheck`, `npm run lint`, `npm test`.
+   The new manifest joins the per-workflow suite on its own
+   (`src/workflows/__tests__/manifests.test.ts`): a filled-in form must
+   validate, every select option must leave no dangling link, and remix must
+   find it back. Read the new snapshot (the patch diff, field by field),
+   then record it with `npx jest -u`. Fix before handing off.
 
 ## Remix comes for free
 
