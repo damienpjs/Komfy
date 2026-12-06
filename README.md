@@ -19,7 +19,7 @@ themselves (`docs/api-notes.md`) are local working files, not published.
 ## Architecture
 
 <img src="./docs/architecture.png" width="100%"
-     alt="Komfy architecture, C4 container view. On the phone, the Expo app builds graphs from the embedded workflows and keeps its settings in AsyncStorage. Every call crosses the Tailscale tailnet, with no LAN mode and no port forwarding. On the local machine, the app queues graphs on ComfyUI (port 8188, no authentication), which loads the komfy-listing and komfy-ltx-mlx custom nodes and reads models and writes outputs on disk. A standalone Node supervisor (port 8189, token) starts, stops and tails ComfyUI. Ollama stays on 127.0.0.1 for the prompt workflows.">
+     alt="Komfy architecture, C4 container view. On the phone, the Expo app builds graphs from the 20 embedded workflows and keeps its settings, presets and generated prompts in AsyncStorage. Every call crosses the Tailscale tailnet, with no LAN mode and no port forwarding. On the local machine, the app queues graphs on ComfyUI (port 8188, no authentication), which loads the komfy-listing, komfy-ltx-mlx, komfy-faces and komfy-voxcpm custom nodes and reads models and writes outputs on disk. A standalone Node supervisor (port 8189, token) starts, stops and tails ComfyUI. Ollama stays on 127.0.0.1 for the prompt workflows.">
 
 ## Prerequisites
 
