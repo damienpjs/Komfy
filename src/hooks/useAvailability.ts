@@ -3,9 +3,8 @@
  *
  * useNodeInfo fetches the /object_info/{NodeName} schema of every class_type
  * required by the workflows, plus the optional ones fetched for their file
- * enums only (the GGUF loader, cf. requirements.optionalClassTypes), — embedded AND runtime-imported (the class-type
- * list is part of the query key: importing a workflow fetches the missing
- * schemas). Small per-node responses — the full /object_info weighs several
+ * enums only (the GGUF loader, cf. requirements.optionalClassTypes).
+ * Small per-node responses — the full /object_info weighs several
  * MB, cf. api-notes. Consumers: useAvailability (missing nodes/models
  * badge) and the model fields (installed-file enums via modelFieldOptions).
  *
@@ -19,21 +18,19 @@ import { useMemo } from 'react';
 import { createClient } from '../api/client';
 import type { NodeInfo } from '../api/types';
 import { useSettings } from '../store/settings';
-import { useWorkflows } from '../workflows/registry';
+import { workflows } from '../workflows/index';
 import {
   allFetchedClassTypes,
   checkAvailability,
   type WorkflowAvailability,
 } from '../workflows/requirements';
 
+/** Node types the embedded workflows need: fixed for the app's lifetime. */
+const classTypes = allFetchedClassTypes(workflows);
+
 export function useNodeInfo(): Record<string, NodeInfo | null> | undefined {
   const serverUrl = useSettings((s) => s.serverUrl);
   const hydrated = useSettings((s) => s.hydrated);
-  const workflows = useWorkflows();
-  const classTypes = useMemo(
-    () => allFetchedClassTypes(workflows),
-    [workflows],
-  );
 
   const { data } = useQuery({
     queryKey: ['nodeInfo', serverUrl, classTypes],
@@ -58,7 +55,6 @@ export function useNodeInfo(): Record<string, NodeInfo | null> | undefined {
 export function useAvailability():
   | Record<string, WorkflowAvailability>
   | undefined {
-  const workflows = useWorkflows();
   const nodeInfo = useNodeInfo();
 
   return useMemo(() => {
@@ -66,5 +62,5 @@ export function useAvailability():
     return Object.fromEntries(
       workflows.map((w) => [w.id, checkAvailability(w, nodeInfo)]),
     );
-  }, [workflows, nodeInfo]);
+  }, [nodeInfo]);
 }

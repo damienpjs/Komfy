@@ -42,8 +42,6 @@ interface PresetsState {
   overwrite: (workflowId: string, id: string, values: FieldValues) => void;
   rename: (workflowId: string, id: string, name: string) => void;
   remove: (workflowId: string, id: string) => void;
-  /** Drops every preset of a workflow (custom workflow deleted). */
-  clear: (workflowId: string) => void;
 }
 
 export const usePresets = create<PresetsState>()(
@@ -98,22 +96,35 @@ export const usePresets = create<PresetsState>()(
             ),
           },
         })),
-
-      clear: (workflowId) =>
-        set((s) => {
-          const { [workflowId]: _dropped, ...rest } = s.byWorkflow;
-          return { byWorkflow: rest };
-        }),
     }),
     {
       name: 'komfy-presets',
-      version: 1,
+      version: 2,
       storage: createJSONStorage(ssrSafeAsyncStorage),
-      // The automatic launch history this store replaces: its entries are
-      // not presets the user chose, so they are dropped rather than migrated.
+      // v2: presets of the runtime-imported workflows (`custom-*` ids) go
+      // with the feature, removed on 2026-12-06.
+      migrate: (persisted, version) => {
+        const state = persisted as Pick<PresetsState, 'byWorkflow'>;
+        if (version < 2 && state?.byWorkflow) {
+          return {
+            ...state,
+            byWorkflow: Object.fromEntries(
+              Object.entries(state.byWorkflow).filter(
+                ([id]) => !id.startsWith('custom-'),
+              ),
+            ),
+          };
+        }
+        return state;
+      },
+      // Leftovers of removed features, dropped rather than migrated: the
+      // automatic launch history this store replaces (its entries are not
+      // presets the user chose), and the manifests of the runtime-imported
+      // workflows removed on 2026-12-06.
       onRehydrateStorage: () => () => {
         if (typeof window !== 'undefined') {
           AsyncStorage.removeItem('komfy-prompt-history').catch(() => {});
+          AsyncStorage.removeItem('komfy-custom-workflows').catch(() => {});
         }
       },
     },

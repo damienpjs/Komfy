@@ -36,11 +36,9 @@ export type WorkflowIconKey =
   | 'prompt'
   | 'idea2prompt'
   | 'img2prompt'
-  | 'import'
   | 'graph';
 
-/** Icons an imported workflow can pick (the import arrow is the action, not a workflow). */
-export const PICKABLE_ICONS: WorkflowIconKey[] = [
+const ICON_KEYS: WorkflowIconKey[] = [
   'graph', 't2i', 'i2i', 'edit', 'depth', 'repaint', 'context', 'drawReplace',
   'inpaint', 'detect', 'outpaint', 'upscale', 'videoUpscale', 'castUpscale',
   'faceComposite', 'video', 't2v', 'i2v',
@@ -48,9 +46,9 @@ export const PICKABLE_ICONS: WorkflowIconKey[] = [
   'prompt', 'idea2prompt', 'img2prompt',
 ];
 
-const KEYS = new Set<string>([...PICKABLE_ICONS, 'import']);
+const KEYS = new Set<string>(ICON_KEYS);
 
-/** Manifests imported before icons existed hold an Ionicons name. */
+/** A manifest's own `icon` may be an Ionicons name rather than one of ours. */
 export function isWorkflowIconKey(value: string): value is WorkflowIconKey {
   return KEYS.has(value);
 }
@@ -314,14 +312,6 @@ export function WorkflowIcon({ name, color, knockout = 'transparent', size = 30 
       break;
     case 'img2prompt':
       body = <>{imageLeft}{arrow}{textRight}</>;
-      break;
-    case 'import':
-      body = (
-        <Path
-          d="M10.5 5.5c-2.6 0-3.5 1.3-3.5 3.5v3.5c0 1.8-1.2 3.5-3 3.5 1.8 0 3 1.7 3 3.5V23c0 2.2.9 3.5 3.5 3.5M21.5 5.5c2.6 0 3.5 1.3 3.5 3.5v3.5c0 1.8 1.2 3.5 3 3.5-1.8 0-3 1.7-3 3.5V23c0 2.2-.9 3.5-3.5 3.5M16 12v8M12 16h8"
-          {...s}
-        />
-      );
       break;
     case 'graph':
     default:

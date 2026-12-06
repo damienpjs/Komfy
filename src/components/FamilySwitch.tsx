@@ -26,7 +26,7 @@ import {
   isFamily,
   type FamilyMember,
 } from '../workflows/catalog';
-import { getAnyWorkflow } from '../workflows/registry';
+import { getWorkflow } from '../workflows/index';
 import type { FieldValues, WorkflowManifest } from '../workflows/types';
 import { WorkflowIcon } from './WorkflowIcon';
 
@@ -51,7 +51,7 @@ export function FamilySwitch({ manifest, values }: Props) {
 
   const switchTo = (target: FamilyMember) => {
     if (target.manifestId === manifest.id) return;
-    const sibling = getAnyWorkflow(target.manifestId);
+    const sibling = getWorkflow(target.manifestId);
     if (!sibling) return;
     const carried: FieldValues = {};
     for (const field of sibling.fields) {

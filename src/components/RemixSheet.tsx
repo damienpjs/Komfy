@@ -24,11 +24,9 @@ interface Props {
   onClose: () => void;
   /** Requeues the graph (new seeds); closing stays the parent's job. */
   onRequeue: (graph: PromptGraph) => Promise<void>;
-  /** Imports the graph as a custom workflow (closing = parent's job). */
-  onImport: (graph: PromptGraph, filename: string) => void;
 }
 
-export function RemixSheet({ state, onClose, onRequeue, onImport }: Props) {
+export function RemixSheet({ state, onClose, onRequeue }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
   const { t } = useTranslation();
@@ -82,17 +80,6 @@ export function RemixSheet({ state, onClose, onRequeue, onImport }: Props) {
           >
             <Ionicons name="shuffle-outline" size={18} color={colors.onStrong} />
             <Text style={styles.requeueText}>{t('remix.requeue')}</Text>
-          </Pressable>
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.importBtn,
-              pressed && { backgroundColor: colors.surfacePressed },
-            ]}
-            onPress={() => onImport(state.graph, state.filename)}
-          >
-            <Ionicons name="download-outline" size={18} color={colors.accent} />
-            <Text style={styles.importText}>{t('remix.import')}</Text>
           </Pressable>
         </ScrollView>
       </View>
@@ -150,22 +137,6 @@ const useStyles = makeStyles((colors) => ({
   },
   requeueText: {
     color: colors.onStrong,
-    fontFamily: typography.uiSemiBold,
-    fontSize: typography.sizes.sm,
-  },
-  importBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    minHeight: MIN_TOUCH_TARGET,
-    borderRadius: radii.md,
-    borderColor: colors.border,
-    borderWidth: 1,
-    backgroundColor: colors.surface,
-  },
-  importText: {
-    color: colors.accent,
     fontFamily: typography.uiSemiBold,
     fontSize: typography.sizes.sm,
   },

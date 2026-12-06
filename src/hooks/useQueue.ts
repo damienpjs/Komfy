@@ -14,7 +14,7 @@ import { useConnection } from '../store/connection';
 import { useSettings } from '../store/settings';
 import { entryOf, isFamily } from '../workflows/catalog';
 import { matchGraph } from '../workflows/match';
-import { allWorkflows } from '../workflows/registry';
+import { workflows } from '../workflows/index';
 
 const POLL_MS = 5000;
 
@@ -45,10 +45,10 @@ export function knownJobTitle(promptId: string): string | undefined {
 export function jobInfo(promptId: string, graph: QueueEntry[2]): JobInfo {
   const cached = infoCache.get(promptId);
   if (cached != null) return cached;
-  const outcome = matchGraph(graph, allWorkflows());
+  const outcome = matchGraph(graph, workflows);
   const manifest =
     outcome.status === 'match'
-      ? allWorkflows().find((w) => w.id === outcome.manifestId)
+      ? workflows.find((w) => w.id === outcome.manifestId)
       : undefined;
   const promptValue = outcome.status === 'match' ? outcome.values.prompt : undefined;
   // Catalogue name first (with the mode for a family member), so a job

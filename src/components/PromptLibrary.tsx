@@ -33,7 +33,7 @@ import {
 import { useToast } from '../store/toast';
 import { showActionSheet } from '../utils/actionSheet';
 import { formatAgo } from '../utils/format';
-import { getAnyWorkflow } from '../workflows/registry';
+import { getWorkflow } from '../workflows/index';
 import { MIN_TOUCH_TARGET, radii, spacing, typography } from '../theme/tokens';
 import { makeStyles, useTheme } from '../theme/theme';
 
@@ -109,8 +109,8 @@ export function PromptLibrary({ onUse }: Props) {
   };
 
   const sourceLabel = (entry: GeneratedPromptEntry) => {
-    const wf = getAnyWorkflow(entry.workflowId);
-    // Workflow since deleted/unimported: the raw id still says where it came
+    const wf = getWorkflow(entry.workflowId);
+    // Workflow since removed from the app: the raw id still says where it came
     // from, and the prompt itself stays usable.
     return wf ? t(wf.name) : entry.workflowId;
   };

@@ -102,14 +102,6 @@ function AppShell() {
             name="workflow/text-result"
             options={{ title: t('nav.textResult') }}
           />
-          <Stack.Screen
-            name="workflow/import"
-            options={{ title: t('nav.importWorkflow') }}
-          />
-          <Stack.Screen
-            name="workflow/edit"
-            options={{ title: t('nav.editWorkflow') }}
-          />
           <Stack.Screen name="prompts" options={{ title: t('nav.prompts') }} />
           <Stack.Screen name="ws-log" options={{ title: t('nav.wsLog') }} />
           <Stack.Screen

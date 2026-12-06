@@ -379,8 +379,8 @@ function insertLoraChain(
     firstModel ? graph[firstModel.nodeId]?.inputs?.[firstModel.input] : undefined,
     [field.modelSource.nodeId, field.modelSource.output],
   );
-  // Namespaced by field.key: a manifest may hold several loras fields (an
-  // imported multi-chain graph), each inserting its own chain — a shared
+  // Namespaced by field.key: a manifest may hold several loras fields, each
+  // inserting its own chain — a shared
   // `komfy_lora_N` id would collide across them.
   const chain = field.fixed != null ? [...field.fixed, ...loras] : loras;
   chain.forEach((lora, i) => {

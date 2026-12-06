@@ -10,7 +10,7 @@ Mobile remote (iOS/Android) for the local ComfyUI pipeline (reference machine: M
 - **MVP (Sprints 1–5) shipped**, minus the on-device journeys and the first EAS Update publish, still open below.
 - **20 embedded workflows** in 5 catalogue sections: image (Krea 2), zones, frame and resolution, video (LTX 2.5 + VoxCPM2 voice), text (prompt writing). Full list in [Workflow catalogue](#workflow-catalogue).
 - **Post-MVP shipped**: the supervisor (remote on/off, live console, QR pairing), video and voice through out-of-process nodes (`komfy-ltx-mlx`, `komfy-voxcpm`, `komfy-faces`), the two-character video upscale, the prompt library and per-workflow presets, light and dark themes.
-- **Under re-evaluation**: runtime workflow import (node values are not recomputed correctly on import). Fix or removal pending, see [Next steps](#next-steps).
+- **Removed (2026-12-06)**: runtime workflow import and its manifest editor. Workflows are added as code only, see [Frozen decisions](#frozen-decisions).
 - **Daily install**: native Release build on the iPhone (`npm run native`, free personal team). The Expo Go + EAS Update path is documented but was never configured.
 - **`main` lags behind**: last merge 2026-09-14 (PR #12), 120 commits on `develop` since.
 
@@ -157,7 +157,7 @@ ComfyUI embeds the full workflow and parameters in the PNG metadata (`prompt` an
   2. Fallback: download the PNG via `/view` and parse the tEXt chunks app-side (light TS PNG parser — no native lib required).
 - [x] Matching: compare the extracted graph against the app's embedded workflows (class_type/structure fingerprint). If it matches a known workflow → pre-fill its launch form with the extracted parameters (prompt, seed, etc.).
 - [x] UI: **"Create a variant"** button in the full-screen view. Accepted deviation from the initial plan: button always active, verdict on tap (spinner then an explicit "image without metadata" / "unknown workflow" message) — anticipating the check would have required downloading every PNG on swipe, prohibitive on 4G. Amended (2026-07-28): also enabled for videos — the recipe comes from `/history` (native `SaveVideo` lists the `.mp4` under `outputs.images`); a manifest holding several LoRA chains now attributes each to its own field (was merging them), and the matcher tolerates optional branches switched off via `bypassNodes` (e.g. last-frame).
-- [x] Editable pre-filled form → new seed by default → `POST /prompt`. Amended (2026-08-05): the source image's seed travels alongside the values (`seeds` route param, never a form value) and is offered under the seed field — one tap to freeze the noise and iterate on the prompt alone. Generic: it lives in the `seed` field renderer and in the Detect & Replace shared seed (`ZonesField`), so every workflow — embedded or imported — gets it.
+- [x] Editable pre-filled form → new seed by default → `POST /prompt`. Amended (2026-08-05): the source image's seed travels alongside the values (`seeds` route param, never a form value) and is offered under the seed field — one tap to freeze the noise and iterate on the prompt alone. Generic: it lives in the `seed` field renderer and in the Detect & Replace shared seed (`ZonesField`), so every workflow gets it.
 - [x] Case not handled in the MVP: workflow unknown to the app (valid metadata but a different graph) → explicit message, no raw re-queue attempt (v2 backlog: re-queue of the graph as-is).
 
 **Deliverable**: long-press/open an image → "Create a variant" → job queued with the same parameters, different seed (or the original one, on request).
@@ -219,18 +219,17 @@ As grouped on the Create screen (`src/workflows/catalog.ts`). Every manifest liv
 
 Proposed order, as of 2026-12-06.
 
-1. **Settle runtime workflow import.** Imported graphs come out with wrong node values. Either fix the recompute or remove the import; removal also takes the manifest editor, "import this recipe" in the gallery, the Imported catalogue section and the README "Adding a workflow" paragraph on it. Until then, the backlog entry below is no longer counted as done.
-2. **Release `develop` to `main`.** 120 commits since 2026-09-14. Tagging stays with the maintainer.
-3. **Minimal CI** (open since Sprint 0): a GitHub Action running `tsc --noEmit` and `npm run lint` on every PR to `develop`. Then unit tests on the pure modules already importable outside React Native (`patch.ts`, `match.ts`, `infer.ts`, `utils/maskRaster.ts` + `utils/png.ts`): `patch.ts` and `match.ts` decide what is queued and what remixes, and nothing covers them today.
-4. **Expo SDK 54 to current (58).** Two config plugins (`withPodsDeploymentTarget`, `withSceneLifecycle`) patch around the iOS 27 SDK; a recent SDK should make them unnecessary, and it is the prerequisite for the Expo Go path. Risk: Reanimated, expo-video and expo-camera majors to re-check on device.
-5. **On-device pass**, one session for every open check: Sprint 5 full journey (iOS and Android), port 8188 from a non-enrolled device, Sprint 6 pairing journey, outpaint editor gestures. Android has never been run beyond declaring the package and permissions.
-6. **Backlog picks** once the above is green: restore from the trash, relaunch a job from the history, raw graph re-queue (depends on step 1).
+1. **Release `develop` to `main`.** 120 commits since 2026-09-14. Tagging stays with the maintainer.
+2. **Minimal CI** (open since Sprint 0): a GitHub Action running `tsc --noEmit` and `npm run lint` on every PR to `develop`. Then unit tests on the pure modules already importable outside React Native (`patch.ts`, `match.ts`, `utils/maskRaster.ts` + `utils/png.ts`): `patch.ts` and `match.ts` decide what is queued and what remixes, and nothing covers them today.
+3. **Expo SDK 54 to current (58).** Two config plugins (`withPodsDeploymentTarget`, `withSceneLifecycle`) patch around the iOS 27 SDK; a recent SDK should make them unnecessary, and it is the prerequisite for the Expo Go path. Risk: Reanimated, expo-video and expo-camera majors to re-check on device.
+4. **On-device pass**, one session for every open check: Sprint 5 full journey (iOS and Android), port 8188 from a non-enrolled device, Sprint 6 pairing journey, outpaint editor gestures. Android has never been run beyond declaring the package and permissions.
+5. **Backlog picks** once the above is green: restore from the trash, relaunch a job from the history, raw graph re-queue.
 
 ---
 
 ## Out of MVP scope (v2 backlog)
 
-~~Image upload into the gallery~~ (done — upload into `input`, now a browsable gallery root alongside `output`) · ~~emptying the trash from the app~~ (done — Settings → Empty trash, permanent, with a file-count/size confirmation) · restoring files from the trash (batch and/or individual) · ~~workflow editing in the app~~ (done 2026-07-17, imported workflows only, so it follows the fate of the import — manifest editor: rename, relabel/reorder/remove fields, add fields from a graph inspector, auto-detected LoRA fields, manifest JSON export/import to share between phones; embedded workflows stay code) · remote push notifications · multi-server · enriched history with generation parameters · relaunching a job from the history · remixing images whose workflow is not embedded in the app (raw graph re-queue) · ~~server capability check~~ (done 2026-07-16 — Workflows cards flag missing custom nodes/model files against `/object_info/{NodeName}`, cf. api-notes; first step of the "generic app" track) · ~~model choice from the server's installed files~~ (done 2026-07-16 — `model` field kind fed by the target's `/object_info` enum, family `filter`, per-workflow `remember`; the KREA2 workflows' UNet is now pickable) · runtime workflow import (**under re-evaluation 2026-12-06**: node values are not recomputed correctly on import, fix or removal pending, see Next steps; first shipped 2026-07-17 — paste an API-format JSON (Workflows → Import) or import an unknown image's recipe from the gallery; fields inferred (`infer.ts`), LoRA chains absorbed into an editable field, persisted on the phone, remixable, availability-checked).
+~~Image upload into the gallery~~ (done — upload into `input`, now a browsable gallery root alongside `output`) · ~~emptying the trash from the app~~ (done — Settings → Empty trash, permanent, with a file-count/size confirmation) · restoring files from the trash (batch and/or individual) · ~~workflow editing in the app~~ (shipped 2026-07-17 for imported workflows, removed with the runtime import on 2026-12-06) · remote push notifications · multi-server · enriched history with generation parameters · relaunching a job from the history · remixing images whose workflow is not embedded in the app (raw graph re-queue) · ~~server capability check~~ (done 2026-07-16 — Workflows cards flag missing custom nodes/model files against `/object_info/{NodeName}`, cf. api-notes; first step of the "generic app" track) · ~~model choice from the server's installed files~~ (done 2026-07-16 — `model` field kind fed by the target's `/object_info` enum, family `filter`, per-workflow `remember`; the KREA2 workflows' UNet is now pickable) · ~~runtime workflow import~~ (shipped 2026-07-17, removed 2026-12-06: see the Workflows decision in [Frozen decisions](#frozen-decisions)).
 
 ## Frozen decisions
 
@@ -239,7 +238,7 @@ Proposed order, as of 2026-12-06.
 | Stack     | Expo + React Native + TypeScript, Expo Router, Zustand, TanStack Query                      |
 | Network   | Tailscale only (bind to the Tailscale IP, never 0.0.0.0, never internet exposure)           |
 | Backend   | None — native ComfyUI API only                                                              |
-| Workflows | Embedded (API JSON + manifest)                                                              |
+| Workflows | Embedded (API JSON + manifest), added as code. The runtime import (paste an API graph, fields inferred on the phone) was removed on 2026-12-06: its inference knew only core nodes (`CLIPTextEncode`, `SaveImage`, model-only LoRA chains), so it found no prompt on half of Komfy's own graphs and no output node on any video graph, and a value shared by several nodes (a size, a seed) was patched into one of them only |
 | Gallery   | Read via `/internal/files` + `/view` (+ komfy-listing extension) — Images half of the Library tab |
 | Prompts   | Generated prompts kept phone-side (AsyncStorage), never sent to the server. Sibling of the gallery under the Library tab, never a fake root inside its file tree: that tree mirrors real server folders and blanks out when the server is unreachable, which would take the local prompts down with it |
 | Video (LTX 2.5) | Run through MLX out of process: the `komfy-ltx-mlx` custom node calls the `ltx-2-mlx` CLI, so ComfyUI stays the single backend (queue, history, gallery, remix). LTX 2.5 on PyTorch MPS is ~16× slower. Distilled mode only: with a character LoRA the CFG modes (two-stage, HQ, one-stage) spoke in voice-over with mannered gestures, so they were removed with the LTX 2.3 GGUF workflow (2026-11-21); final quality comes from the x2 video upscale |
@@ -254,7 +253,7 @@ Curated tree, detailed in the README §Structure.
 komfy/
 ├── src/app/              # screens (Expo Router): tabs create · activity · library · settings, then workflow/[id], prompts, comfy-console
 ├── src/api/              # client.ts, supervisor.ts, ws.ts, types.ts
-├── src/workflows/        # manifests + frozen API graphs, catalog, patch, match (remix), infer (import)
+├── src/workflows/        # manifests + frozen API graphs, catalog, patch, match (remix)
 ├── src/store/ · hooks/ · components/ · i18n/ · theme/ · utils/
 ├── server/               # komfy-listing, komfy-ltx-mlx, komfy-faces, komfy-voxcpm, supervisor
 ├── scripts/ · plugins/   # launch, pairing, native build · Expo config plugins

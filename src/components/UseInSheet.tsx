@@ -27,7 +27,7 @@ export function UseInSheet({ visible, onPick, onClose }: Props) {
   const { colors } = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  // Recomputed per opening: imported workflows can change between two.
+  // Computed on opening only: nothing to build while the sheet is hidden.
   const targets = useMemo(() => (visible ? promptTargets() : []), [visible]);
 
   return (

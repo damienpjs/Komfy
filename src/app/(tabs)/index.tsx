@@ -2,29 +2,26 @@
  * Create (home tab): the workflow catalogue. A search field, the workflows
  * launched recently, then the catalogue in sections (src/workflows/catalog):
  * one row per entry, a family (Repaint a zone, Video, Write a prompt) opening
- * on its last-used mode. Imported workflows follow, with the import row.
+ * on its last-used mode.
  *
  * A workflow whose requirements are missing on the server (custom nodes,
  * model files, cf. useAvailability) still opens: its row says what is
  * missing, POST /prompt stays the final judge.
  */
 
-import * as Haptics from 'expo-haptics';
 import { useRouter, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { WorkflowIcon, type WorkflowIconKey } from '../../components/WorkflowIcon';
 import { useAvailability } from '../../hooks/useAvailability';
 import { useCatalogPrefs } from '../../store/catalogPrefs';
-import { useCustomWorkflows } from '../../store/customWorkflows';
-import { showActionSheet } from '../../utils/actionSheet';
 import { MIN_TOUCH_TARGET, radii, spacing, typography } from '../../theme/tokens';
 import { makeStyles, useTheme } from '../../theme/theme';
 import { CATALOG, entryOf, iconOf, type CatalogEntry } from '../../workflows/catalog';
-import { getAnyWorkflow } from '../../workflows/registry';
+import { getWorkflow } from '../../workflows/index';
 import type { WorkflowAvailability } from '../../workflows/requirements';
 
 /** First missing requirement, for the one-line warning of a row. */
@@ -59,9 +56,6 @@ export default function CreateScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const availability = useAvailability();
-  // Select stable references: deriving inside a zustand selector returns a
-  // fresh object every render (infinite loop).
-  const customs = useCustomWorkflows((s) => s.manifests);
   const recent = useCatalogPrefs((s) => s.recent);
   const lastMember = useCatalogPrefs((s) => s.lastMember);
   const [query, setQuery] = useState('');
@@ -88,35 +82,9 @@ export default function CreateScreen() {
       })).filter((s) => s.entries.length > 0),
     [folded, t],
   );
-  const visibleCustoms = folded
-    ? customs.filter((m) => fold(`${t(m.name)} ${t(m.description)}`).includes(folded))
-    : customs;
   const recentIds = folded
     ? []
-    : recent.filter((id) => getAnyWorkflow(id) != null).slice(0, 4);
-
-  const customMenu = (id: string, name: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    showActionSheet(name, [
-      {
-        label: t('importWf.edit'),
-        onPress: () => router.push(`/workflow/edit?id=${id}` as Href),
-      },
-      {
-        label: t('common.delete'),
-        destructive: true,
-        onPress: () =>
-          Alert.alert(t('importWf.deleteTitle'), t('importWf.deleteBody', { name }), [
-            { text: t('common.cancel'), style: 'cancel' },
-            {
-              text: t('common.delete'),
-              style: 'destructive',
-              onPress: () => useCustomWorkflows.getState().remove(id),
-            },
-          ]),
-      },
-    ]);
-  };
+    : recent.filter((id) => getWorkflow(id) != null).slice(0, 4);
 
   const renderRow = (opts: {
     key: string;
@@ -125,7 +93,6 @@ export default function CreateScreen() {
     name: string;
     description: string;
     engine?: string;
-    onLongPress?: () => void;
   }) => {
     const check = availability?.[opts.manifestId];
     const unavailable = check != null && !check.ok;
@@ -136,7 +103,6 @@ export default function CreateScreen() {
         accessibilityRole="button"
         accessibilityHint={missing ? t('catalog.missing', { item: missing }) : undefined}
         onPress={() => open(opts.manifestId)}
-        onLongPress={opts.onLongPress}
         style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
       >
         <View style={[styles.tile, unavailable && styles.tileOff]}>
@@ -204,14 +170,14 @@ export default function CreateScreen() {
             style={styles.recentScroll}
           >
             {recentIds.map((id) => {
-              const manifest = getAnyWorkflow(id);
+              const manifest = getWorkflow(id);
               const entry = entryOf(id);
               const member = entry?.members.find((m) => m.manifestId === id);
               if (!manifest) return null;
               const sub =
                 entry && entry.members.length > 1 && member
                   ? t(member.mode)
-                  : (entry?.engine ?? t('importWf.customBadge'));
+                  : entry?.engine;
               return (
                 <Pressable
                   key={id}
@@ -262,42 +228,7 @@ export default function CreateScreen() {
         </View>
       ))}
 
-      {(visibleCustoms.length > 0 || !folded) && (
-        <View>
-          <Text style={styles.sectionTitle}>{t('catalog.sections.imported')}</Text>
-          <View style={styles.group}>
-            {visibleCustoms.map((m) =>
-              renderRow({
-                key: m.id,
-                manifestId: m.id,
-                icon: iconOf(m.id),
-                name: t(m.name),
-                description: t(m.description),
-                onLongPress: () => customMenu(m.id, t(m.name)),
-              }),
-            )}
-            {!folded && (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push('/workflow/import' as Href)}
-                style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-              >
-                <View style={styles.tile}>
-                  <WorkflowIcon name="import" color={colors.accent} />
-                </View>
-                <View style={styles.rowText}>
-                  <Text style={styles.rowName}>{t('catalog.importName')}</Text>
-                  <Text style={styles.rowDesc} numberOfLines={1}>
-                    {t('importWf.cardDescription')}
-                  </Text>
-                </View>
-              </Pressable>
-            )}
-          </View>
-        </View>
-      )}
-
-      {folded !== '' && sections.length === 0 && visibleCustoms.length === 0 && (
+      {folded !== '' && sections.length === 0 && (
         <Text style={styles.empty}>{t('catalog.noResult')}</Text>
       )}
     </ScrollView>
