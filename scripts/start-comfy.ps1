@@ -96,8 +96,11 @@ $env:PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION = "python"
 
 # CPU threads: ultralytics, imported by several node packs, sets
 # OMP_NUM_THREADS=1 when it is unset, which leaves every process ComfyUI
-# spawns running torch on one core. Set it first, to the processor count.
+# spawns running torch on one core. Set it first, to the processor count,
+# with idle threads sleeping instead of spinning (see start-comfy.sh for the
+# measurements).
 if (-not $env:OMP_NUM_THREADS) { $env:OMP_NUM_THREADS = "$([Environment]::ProcessorCount)" }
+if (-not $env:OMP_WAIT_POLICY) { $env:OMP_WAIT_POLICY = "PASSIVE" }
 
 $comfyArgs = @(
   'main.py',

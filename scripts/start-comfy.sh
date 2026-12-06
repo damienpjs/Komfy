@@ -78,12 +78,19 @@ fi
 # AdvancedLivePortrait, RMBG), sets OMP_NUM_THREADS=1 when it is unset, for
 # its own training loop. Every process ComfyUI spawns then runs torch on one
 # core: the VoxCPM node's CosyVoice3 conversion took 66 s instead of 17 s.
-# Setting it first, to the core count torch would pick anyway, keeps
-# ultralytics from lowering it. Export your own OMP_NUM_THREADS to override.
+# Setting it first keeps ultralytics from lowering it.
+# Measured on an M3 Max (12 performance + 4 efficiency cores), same conversion:
+#   16 threads, default (active) wait: 28.9 s, 381 s of CPU time
+#   12 threads, passive wait:          26 to 28 s, about 115 s of CPU time
+# The efficiency cores slow the parallel loops down, and active waiting burns
+# half the CPU time spinning. So: performance cores only (all cores where the
+# OS has no such split), and idle threads sleep. Export either variable to
+# override.
 if [ -z "${OMP_NUM_THREADS:-}" ]; then
-  OMP_NUM_THREADS="$(sysctl -n hw.physicalcpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"
+  OMP_NUM_THREADS="$(sysctl -n hw.perflevel0.physicalcpu 2>/dev/null || sysctl -n hw.physicalcpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"
   export OMP_NUM_THREADS
 fi
+export OMP_WAIT_POLICY="${OMP_WAIT_POLICY:-PASSIVE}"
 
 # ---------------------------------------------------------------------------
 # Backend d'attention - LE reglage a mesurer
