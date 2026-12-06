@@ -46,6 +46,7 @@
       "expo-router",
       "./plugins/withoutPushEntitlement",
       "./plugins/withPodsDeploymentTarget",
+      "./plugins/withSceneLifecycle",
       [
         "expo-media-library",
         {
