@@ -192,11 +192,10 @@ nothing below assumes a Mac.
    ```
 
    The nodes unload ComfyUI's models before each render, stream the CLI's
-   progress into the queue (with its phase and a still of the clip at each
-   denoising step, shown on the running job like a KREA2 preview) and
-   write the `.mp4`, its recipe embedded, to the output folder. The video
-   pipeline: a Krea still, then **Image + voice** for a cheap lip-synced
-   draft (about 2.5 min at 512×768, character
+   progress and phase into the queue and write the `.mp4`, its recipe
+   embedded, to the output folder. The video pipeline: a Krea still, then
+   **Image + voice** for a cheap lip-synced draft (about 2.5 min at
+   512×768, character
    LoRA fused in; an optional last image and a few seconds of silence after
    the voice make it a first-last frame that talks), then **Upscale a
    video x2** on the chosen take (about
