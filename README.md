@@ -450,6 +450,7 @@ komfy/
 ├── server/komfy-voxcpm/  # ComfyUI node: voice cloning in 30 languages, emotion or tone clip, with VoxCPM2 (own virtualenv)
 ├── scripts/              # start-comfy.sh/.ps1 + comfy.js (launch), expo-start.js (Metro on Tailscale), pair.js (QR), native-ios.js (npm run native)
 ├── plugins/              # Expo config plugins (withoutPushEntitlement — free Apple team builds)
-└── docs/architecture.png # architecture diagram (C4 container view)
+├── docs/architecture.png # architecture diagram (C4 container view)
+└── docs/diagram/         # its source: model.mjs, rendered by render.mjs (Chromium)
                           # (rest of docs/ = local notes, git-ignored)
 ```

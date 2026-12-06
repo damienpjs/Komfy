@@ -44,6 +44,8 @@ expo-env.d.ts
 # @end expo-cli
 
 # docs/ — local working notes (API captures, workflow plans): never published.
-# Exception: the architecture diagram embedded in the README §Architecture.
+# Exceptions: the architecture diagram embedded in the README §Architecture,
+# and its source (node render.mjs model.mjs ../architecture.png).
 docs/*
 !docs/architecture.png
+!docs/diagram/
