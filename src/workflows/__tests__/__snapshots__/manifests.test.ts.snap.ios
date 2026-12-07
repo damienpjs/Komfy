@@ -1,0 +1,606 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`face-composite patches every field onto its node 1`] = `
+{
+  "1.file": "video1.mp4",
+  "2.image": "reference1.png",
+  "3.file": "video2.mp4",
+  "4.image": "reference2.png",
+  "5.feather": 6,
+  "5.mask_scale": 1.5,
+}
+`;
+
+exports[`inpaint-draw patches every field onto its node 1`] = `
+{
+  "+ komfy_lora_loras_1": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "lora_name": "test/detail.safetensors",
+      "model": [
+        "1",
+        0,
+      ],
+      "strength_model": 0.75,
+    },
+  },
+  "- 14": "InpaintModelConditioning",
+  "15.model": [
+    "komfy_lora_loras_1",
+    0,
+  ],
+  "16.cfg": 18.5,
+  "16.denoise": 0.525,
+  "16.seed": 123456789,
+  "16.steps": 21,
+  "4.image": "image.png",
+  "5.image": "clipspace/mask.png [input]",
+  "6.text": "prompt from the test",
+  "7.text": "negative from the test",
+  "8.expand": 1,
+  "9.kernel_size": 13,
+}
+`;
+
+exports[`krea2-anypaint-inpaint patches every field onto its node 1`] = `
+{
+  "+ komfy_lora_loras_1": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "lora_name": "krea2/krea2_anypaint_rank32.safetensors",
+      "model": [
+        "1",
+        0,
+      ],
+      "strength_model": 1,
+    },
+  },
+  "+ komfy_lora_loras_2": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "lora_name": "test/detail.safetensors",
+      "model": [
+        "komfy_lora_loras_1",
+        0,
+      ],
+      "strength_model": 0.75,
+    },
+  },
+  "11.model": [
+    "komfy_lora_loras_2",
+    0,
+  ],
+  "12.cfg": 5.5,
+  "12.seed": 123456789,
+  "12.steps": 9,
+  "4.image": "image.png",
+  "5.image": "clipspace/mask.png [input]",
+  "6.expand": 9,
+  "8.boundary_redraw_px": 33,
+  "9.prompt": "prompt from the test",
+}
+`;
+
+exports[`krea2-depth patches every field onto its node 1`] = `
+{
+  "+ komfy_lora_loras_1": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "lora_name": "test/detail.safetensors",
+      "model": [
+        "1",
+        0,
+      ],
+      "strength_model": 0.75,
+    },
+  },
+  "10.text": "prompt from the test",
+  "11.text": "negative from the test",
+  "12.seed": 123456789,
+  "12.steps": 9,
+  "4.model": [
+    "komfy_lora_loras_1",
+    0,
+  ],
+  "4.strength": 1.49,
+  "5.image": "image.png",
+}
+`;
+
+exports[`krea2-draw-replace patches every field onto its node 1`] = `
+{
+  "+ komfy_lora_loras_1": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "lora_name": "test/detail.safetensors",
+      "model": [
+        "1",
+        0,
+      ],
+      "strength_model": 0.75,
+    },
+  },
+  "10.cfg": 5.5,
+  "10.denoise": 0.9,
+  "10.model": [
+    "komfy_lora_loras_1",
+    0,
+  ],
+  "10.seed": 123456789,
+  "10.steps": 9,
+  "4.image": "image.png",
+  "5.image": "clipspace/mask.png [input]",
+  "6.text": "prompt from the test",
+  "7.text": "negative from the test",
+  "8.expand": 9,
+  "9.crop_factor": 6.5,
+}
+`;
+
+exports[`krea2-edit patches every field onto its node 1`] = `
+{
+  "+ komfy_lora_loras_1": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "lora_name": "krea2/krea2_identity_edit_v2.safetensors",
+      "model": [
+        "1",
+        0,
+      ],
+      "strength_model": 1,
+    },
+  },
+  "+ komfy_lora_loras_2": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "lora_name": "test/detail.safetensors",
+      "model": [
+        "komfy_lora_loras_1",
+        0,
+      ],
+      "strength_model": 0.75,
+    },
+  },
+  "- 15": "LoadImage",
+  "10.image_b": "<removed>",
+  "10.prompt": "prompt from the test",
+  "11.image_b": "<removed>",
+  "11.prompt": "negative from the test",
+  "12.cfg": 10.5,
+  "12.seed": 123456789,
+  "12.steps": 9,
+  "6.image": "image.png",
+  "9.model": [
+    "komfy_lora_loras_2",
+    0,
+  ],
+  "9.ref_boost": 3,
+  "9.source_image_b": "<removed>",
+}
+`;
+
+exports[`krea2-faceswap patches every field onto its node 1`] = `
+{
+  "+ komfy_zone_1_detailer": {
+    "class_type": "DetailerForEach",
+    "inputs": {
+      "cfg": 1,
+      "clip": [
+        "2",
+        0,
+      ],
+      "cycle": 1,
+      "denoise": 0.45,
+      "feather": 5,
+      "force_inpaint": true,
+      "guide_size": 512,
+      "guide_size_for": true,
+      "image": [
+        "4",
+        0,
+      ],
+      "inpaint_model": false,
+      "max_size": 1024,
+      "model": [
+        "1",
+        0,
+      ],
+      "negative": [
+        "5",
+        0,
+      ],
+      "noise_mask": true,
+      "noise_mask_feather": 20,
+      "positive": [
+        "komfy_zone_1_prompt",
+        0,
+      ],
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "seed": 123456789,
+      "segs": [
+        "komfy_zone_1_filter",
+        0,
+      ],
+      "steps": 8,
+      "vae": [
+        "3",
+        0,
+      ],
+      "wildcard": "",
+    },
+  },
+  "+ komfy_zone_1_filter": {
+    "class_type": "ImpactSEGSOrderedFilter",
+    "inputs": {
+      "order": false,
+      "segs": [
+        "7",
+        0,
+      ],
+      "take_count": 1,
+      "take_start": 0,
+      "target": "x1",
+    },
+  },
+  "+ komfy_zone_1_prompt": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "2",
+        0,
+      ],
+      "text": "zone one",
+    },
+  },
+  "+ komfy_zone_2_detailer": {
+    "class_type": "DetailerForEach",
+    "inputs": {
+      "cfg": 1,
+      "clip": [
+        "2",
+        0,
+      ],
+      "cycle": 1,
+      "denoise": 0.5,
+      "feather": 5,
+      "force_inpaint": true,
+      "guide_size": 768,
+      "guide_size_for": true,
+      "image": [
+        "komfy_zone_1_detailer",
+        0,
+      ],
+      "inpaint_model": false,
+      "max_size": 1536,
+      "model": [
+        "komfy_zone_2_lora_1",
+        0,
+      ],
+      "negative": [
+        "5",
+        0,
+      ],
+      "noise_mask": true,
+      "noise_mask_feather": 20,
+      "positive": [
+        "komfy_zone_2_prompt",
+        0,
+      ],
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "seed": 123456790,
+      "segs": [
+        "komfy_zone_2_filter",
+        0,
+      ],
+      "steps": 8,
+      "vae": [
+        "3",
+        0,
+      ],
+      "wildcard": "",
+    },
+  },
+  "+ komfy_zone_2_filter": {
+    "class_type": "ImpactSEGSOrderedFilter",
+    "inputs": {
+      "order": false,
+      "segs": [
+        "7",
+        0,
+      ],
+      "take_count": 1,
+      "take_start": 1,
+      "target": "x1",
+    },
+  },
+  "+ komfy_zone_2_lora_1": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "lora_name": "test/face.safetensors",
+      "model": [
+        "1",
+        0,
+      ],
+      "strength_model": 0.9,
+    },
+  },
+  "+ komfy_zone_2_prompt": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "2",
+        0,
+      ],
+      "text": "zone two",
+    },
+  },
+  "4.image": "image.png",
+  "5.text": "negative from the test",
+  "7.crop_factor": 6.5,
+  "7.dilation": 81,
+  "7.threshold": 0.75,
+  "8.filename_prefix": "komfy/krea2-faceswap",
+  "8.images": [
+    "komfy_zone_2_detailer",
+    0,
+  ],
+}
+`;
+
+exports[`krea2-img2img patches every field onto its node 1`] = `
+{
+  "+ komfy_lora_loras_1": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "lora_name": "test/detail.safetensors",
+      "model": [
+        "1",
+        0,
+      ],
+      "strength_model": 0.75,
+    },
+  },
+  "4.text": "prompt from the test",
+  "5.text": "negative from the test",
+  "6.image": "image.png",
+  "8.denoise": 0.8,
+  "8.model": [
+    "komfy_lora_loras_1",
+    0,
+  ],
+  "8.seed": 123456789,
+  "8.steps": 9,
+}
+`;
+
+exports[`krea2-img2prompt patches every field onto its node 1`] = `
+{
+  "1.image": "image.png",
+  "3.seed": 123456789,
+  "4.prompt": "consigne from the test",
+}
+`;
+
+exports[`krea2-outpaint patches every field onto its node 1`] = `
+{
+  "+ komfy_lora_loras_1": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "lora_name": "krea2/krea2_anypaint_rank32.safetensors",
+      "model": [
+        "1",
+        0,
+      ],
+      "strength_model": 1,
+    },
+  },
+  "+ komfy_lora_loras_2": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "lora_name": "test/detail.safetensors",
+      "model": [
+        "komfy_lora_loras_1",
+        0,
+      ],
+      "strength_model": 0.75,
+    },
+  },
+  "10.cfg": 5.5,
+  "10.seed": 123456789,
+  "10.steps": 9,
+  "12.height": 768,
+  "12.width": 1365,
+  "13.height": 768,
+  "14.left": 16,
+  "14.right": 16,
+  "15.x": 171,
+  "17.height": 768,
+  "17.width": 926,
+  "18.x": 49,
+  "4.image": "image.png",
+  "5.height": 768,
+  "5.width": 1020,
+  "6.boundary_redraw_px": 33,
+  "6.left": 170,
+  "6.right": 170,
+  "7.prompt": "prompt from the test",
+  "9.model": [
+    "komfy_lora_loras_2",
+    0,
+  ],
+}
+`;
+
+exports[`krea2-text2img patches every field onto its node 1`] = `
+{
+  "+ komfy_lora_loras_1": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "lora_name": "test/detail.safetensors",
+      "model": [
+        "1",
+        0,
+      ],
+      "strength_model": 0.75,
+    },
+  },
+  "4.text": "prompt from the test",
+  "5.text": "negative from the test",
+  "7.cfg": 10.5,
+  "7.model": [
+    "komfy_lora_loras_1",
+    0,
+  ],
+  "7.seed": 123456789,
+  "7.steps": 9,
+}
+`;
+
+exports[`krea2-upscale patches every field onto its node 1`] = `
+{
+  "+ komfy_lora_loras_1": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "lora_name": "test/detail.safetensors",
+      "model": [
+        "1",
+        0,
+      ],
+      "strength_model": 0.75,
+    },
+  },
+  "- 10": "ImageUpscaleWithModel",
+  "- 11": "ImageScaleBy",
+  "4.text": "prompt from the test",
+  "5.text": "negative from the test",
+  "6.image": "image.png",
+  "8.denoise": 0.35,
+  "8.model": [
+    "komfy_lora_loras_1",
+    0,
+  ],
+  "8.seed": 123456789,
+  "8.steps": 9,
+  "8.upscale_by": 3,
+}
+`;
+
+exports[`ltx25-a2v patches every field onto its node 1`] = `
+{
+  "1.first_strength": 0.5,
+  "1.frame_rate": 25,
+  "1.height": 768,
+  "1.last_strength": 0.5,
+  "1.lora_name": "test/detail.safetensors",
+  "1.lora_strength": 0.75,
+  "1.prompt": "prompt from the test",
+  "1.seed": 123456789,
+  "1.silence_after": 5,
+  "1.width": 576,
+  "2.image": "image.png",
+  "3.audio": "voice.wav",
+  "4.image": "lastImage.png",
+}
+`;
+
+exports[`ltx25-cast-upscale patches every field onto its node 1`] = `
+{
+  "1.file": "video.mp4",
+  "2.lora_strength": 1.75,
+  "2.prompt": "prompt from the test",
+  "2.seed": 123456789,
+  "3.lora_strength": 1.75,
+  "3.prompt": "prompt from the test",
+  "3.seed": 123456789,
+  "4.image": "reference1.png",
+  "5.image": "reference2.png",
+  "6.feather": 6,
+  "6.mask_scale": 1.5,
+}
+`;
+
+exports[`ltx25-flf patches every field onto its node 1`] = `
+{
+  "1.duration": 12.5,
+  "1.first_strength": 0.5,
+  "1.frame_rate": 25,
+  "1.height": 768,
+  "1.last_strength": 0.5,
+  "1.lora_name": "test/detail.safetensors",
+  "1.lora_strength": 0.75,
+  "1.prompt": "prompt from the test",
+  "1.seed": 123456789,
+  "1.tile_frames": 2,
+  "1.width": 576,
+  "2.image": "image.png",
+  "3.image": "lastImage.png",
+}
+`;
+
+exports[`ltx25-i2v patches every field onto its node 1`] = `
+{
+  "1.duration": 12.5,
+  "1.first_strength": 0.5,
+  "1.frame_rate": 25,
+  "1.height": 768,
+  "1.lora_name": "test/detail.safetensors",
+  "1.lora_strength": 0.75,
+  "1.prompt": "prompt from the test",
+  "1.seed": 123456789,
+  "1.tile_frames": 2,
+  "1.width": 576,
+  "2.image": "image.png",
+}
+`;
+
+exports[`ltx25-t2v patches every field onto its node 1`] = `
+{
+  "1.duration": 12.5,
+  "1.frame_rate": 25,
+  "1.height": 768,
+  "1.ingredients_strength": 1.5,
+  "1.lora_name": "test/detail.safetensors",
+  "1.lora_strength": 0.75,
+  "1.prompt": "prompt from the test",
+  "1.reference_strength": 0.5,
+  "1.seed": 123456789,
+  "1.tile_frames": 2,
+  "1.width": 576,
+  "11.image": "ref1.png",
+  "12.image": "ref2.png",
+  "13.image": "ref3.png",
+}
+`;
+
+exports[`ltx25-upscale patches every field onto its node 1`] = `
+{
+  "1.lora_strength": 1.75,
+  "1.prompt": "prompt from the test",
+  "1.seed": 123456789,
+  "2.file": "video.mp4",
+}
+`;
+
+exports[`text2prompt patches every field onto its node 1`] = `
+{
+  "2.seed": 123456789,
+  "3.prompt": "idee from the test",
+}
+`;
+
+exports[`voxcpm-voice patches every field onto its node 1`] = `
+{
+  "- 3": "LoadAudio",
+  "1.cfg": 3,
+  "1.save_voice_as": "saveAs from the test",
+  "1.seed": 123456789,
+  "1.steps": 11,
+  "1.style": "style from the test",
+  "1.text": "prompt from the test",
+  "1.tone_audio": "<removed>",
+  "1.tone_text": "toneText from the test",
+  "2.audio": "sample.wav",
+}
+`;

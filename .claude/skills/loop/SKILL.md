@@ -32,14 +32,17 @@ objection is only meaningful against an intent.
 ### 1. Objective gates — before spending a single agent
 
 ```bash
-npx tsc --noEmit     # baseline on develop: silent
-npm run lint         # baseline on develop: 0 error, 1 known warning
+npm run typecheck    # baseline on develop: silent
+npm run lint         # baseline on develop: 0 error, 0 warning (--max-warnings 0)
+npm test             # baseline on develop: every suite green
+npm run test:server  # when server/ changed: ruff + pytest
 ```
 
-Measured on `develop`: `tsc` says nothing, and `expo lint` reports exactly
-one pre-existing warning — `src/i18n/index.ts:18`,
-`import/no-named-as-default-member`. **Anything beyond that baseline is
-yours**: don't chase the known warning, don't wave a new one through.
+The same commands run in CI on every pull request to `develop`. On
+`develop` they are all clean, so **anything they report is yours**. A
+snapshot that changes in `src/workflows/__tests__/__snapshots__` is a patch
+that now lands elsewhere: update it (`npx jest -u`) only when the change is
+the one intended, and say so in the journal.
 
 Deterministic and cheap, they catch what a reviewer should never have to.
 Restore the baseline before going further — a challenger reading code

@@ -384,6 +384,8 @@ skill walks through these steps and checks the graph against the live
 3. Register it in [src/workflows/index.ts](./src/workflows/index.ts).
 4. Check the `class_type`s and model filenames against the real server's
    `GET /object_info` (rule: never guess).
+5. `npm test`: the new manifest joins the per-workflow tests (validation,
+   patch, remix); review its new snapshot, then `npx jest -u` to record it.
 
 Bonus: an embedded workflow automatically becomes **remixable** — the
 gallery's "Create a variant" button matches images generated with it
@@ -391,6 +393,41 @@ gallery's "Create a variant" button matches images generated with it
 screen also checks every workflow against the connected server
 (`/object_info/{NodeName}`): cards whose custom nodes or model files are
 missing get a warning badge listing exactly what to install.
+
+## Tests and CI
+
+```bash
+npm test               # Jest: workflows, API client, WebSocket, stores, hooks, i18n
+npm run test:coverage  # same, with the coverage floors
+npm run typecheck      # tsc --noEmit
+npm run lint           # ESLint, zero warning
+npm run test:server    # ruff + pytest on server/komfy-* (pip install -r server/requirements-test.txt)
+```
+
+Every pull request to `develop` runs the same checks on GitHub Actions
+([.github/workflows/ci.yml](./.github/workflows/ci.yml)), plus `expo-doctor`.
+
+- **Workflows**: each embedded manifest is patched with a filled-in form and
+  the diff against its frozen graph is snapshotted, field by field; every
+  select option must leave no link to a missing node, and remix must find the
+  workflow back from its own graph renumbered. After a deliberate manifest
+  change, read the snapshot diff, then `npx jest -u`.
+- **Real-time**: the WebSocket hook, the execution store and the job progress
+  replay the traffic of a KREA 2 job and an LTX 2.5 render (phases,
+  binary previews) from [test/fixtures/ws.ts](./test/fixtures/ws.ts).
+- **App–server contract**: [test/fixtures/ltx-contract.json](./test/fixtures/ltx-contract.json)
+  (frame grid, keyframes JSON, LoRA list) is checked by Jest on the app side
+  and by pytest on the node side.
+- **Server packs**: ComfyUI, torch and the GPU are stubbed out
+  ([server/tests/conftest.py](./server/tests/conftest.py)); the LTX phases
+  are read from a fake CLI.
+- **Coverage**: 90 % of lines and statements in `src/workflows` and
+  `src/api`; elsewhere (hooks, stores, utils) the line coverage must not drop
+  below the PR base ([scripts/coverage-gate.mjs](./scripts/coverage-gate.mjs)).
+  Screens and components carry no threshold.
+
+Out of CI: tests on the iPhone and real KREA 2 / LTX 2.5 renders, which need
+the Mac and ComfyUI. Run them by hand before a `develop` → `main` release.
 
 ## Security
 
@@ -449,7 +486,10 @@ komfy/
 ├── server/komfy-ltx-mlx/ # ComfyUI node: LTX 2.5 video through the ltx-2-mlx CLI (Apple Silicon)
 ├── server/komfy-faces/   # ComfyUI node: merges each character's face from its own upscale pass (insightface)
 ├── server/komfy-voxcpm/  # ComfyUI node: voice cloning in 30 languages, emotion or tone clip, with VoxCPM2 (own virtualenv)
-├── scripts/              # start-comfy.sh/.ps1 + comfy.js (launch), expo-start.js (Metro on Tailscale), pair.js (QR), native-ios.js (npm run native)
+├── server/tests/         # pytest on the komfy-* packs, ComfyUI stubbed (no GPU)
+├── test/                 # Jest helpers and fixtures (WS traffic, app–server contract); unit tests sit in src/**/__tests__/
+├── .github/workflows/    # CI on pull requests to develop
+├── scripts/              # start-comfy.sh/.ps1 + comfy.js (launch), expo-start.js (Metro on Tailscale), pair.js (QR), native-ios.js (npm run native), coverage-gate.mjs (CI)
 ├── plugins/              # Expo config plugins (withoutPushEntitlement — free Apple team builds)
 ├── docs/architecture.png # architecture diagram (C4 container view)
 └── docs/diagram/         # its source: model.mjs, rendered by render.mjs (Chromium)

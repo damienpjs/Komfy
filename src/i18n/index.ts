@@ -15,6 +15,9 @@ import fr from './fr';
 
 export type Lang = 'en' | 'fr';
 
+// `use` is i18next's documented plugin API, not the named export the rule
+// suspects.
+// eslint-disable-next-line import/no-named-as-default-member
 i18n.use(initReactI18next).init({
   resources: { en: { translation: en }, fr: { translation: fr } },
   lng: 'en',

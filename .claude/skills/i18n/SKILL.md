@@ -32,29 +32,17 @@ just a bug in French. Your job is to prevent that. **No git** (CLAUDE.md).
 
 ## Verify parity (run this after editing)
 
-Extract and diff the leaf key sets of both dictionaries. Write the throwaway
-script to the scratchpad — never into the repo:
-
 ```bash
-cat > "$SCRATCH/i18n-parity.mjs" <<'EOF'
-import en from '/Users/damien/Documents/Github/Komfy/src/i18n/en.ts';
-import fr from '/Users/damien/Documents/Github/Komfy/src/i18n/fr.ts';
-const leaves = (o, p = '') => Object.entries(o).flatMap(([k, v]) =>
-  v && typeof v === 'object' ? leaves(v, p + k + '.') : [p + k]);
-const E = new Set(leaves(en)), F = new Set(leaves(fr));
-const only = (a, b) => [...a].filter(k => !b.has(k)).sort();
-console.log('missing in fr:', only(E, F));
-console.log('missing in en (stray):', only(F, E));
-EOF
-npx --yes tsx "$SCRATCH/i18n-parity.mjs"
+npm run test:i18n
 ```
 
-Replace `$SCRATCH` with your session scratchpad path. Both lists must be empty.
-If `tsx` can't run, fall back to opening the edited namespace in both files
-side by side and mirroring every key by hand, then confirm counts match with
-`grep -c "'" src/i18n/en.ts src/i18n/fr.ts` as a rough sanity check.
+[src/i18n/__tests__/parity.test.ts](../../../src/i18n/__tests__/parity.test.ts)
+fails, listing the keys, when fr.ts lacks a key of en.ts or holds a stray
+one, when a translation drops or renames a `{{placeholder}}`, when a string
+is empty, and when a manifest or the catalogue names a key that does not
+exist. CI runs it on every pull request.
 
 ## Finish
 
-Typecheck (`npx tsc --noEmit`) and report: keys added/changed, both parity
-lists empty, any literals you converted to `t()`. Do not commit.
+Typecheck (`npm run typecheck`) and report: keys added/changed, parity test
+green, any literals you converted to `t()`. Do not commit.

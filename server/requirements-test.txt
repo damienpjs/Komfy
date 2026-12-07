@@ -1,0 +1,7 @@
+# What the server tests need, without ComfyUI, torch or a GPU: ComfyUI's own
+# modules are stubbed in tests/conftest.py.
+aiohttp
+numpy
+pillow
+pytest
+ruff

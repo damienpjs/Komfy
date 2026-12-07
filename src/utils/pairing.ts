@@ -15,7 +15,8 @@ export interface PairingResult {
 }
 
 function param(input: string, key: string): string {
-  const m = input.match(new RegExp(`[?&]${key}=([^&#\\s]+)`));
+  // Start of input too: a bare `u=…&s=…&t=…` query has no `?` before its first key.
+  const m = input.match(new RegExp(`(?:^|[?&])${key}=([^&#\\s]+)`));
   if (!m) return '';
   try {
     return decodeURIComponent(m[1]);

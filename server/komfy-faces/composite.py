@@ -165,7 +165,7 @@ def assign(frames, n_chars, min_similarity):
     for items in by_track.values():
         times = np.array([t for t, _ in items])
         scores = np.array([f.scores for _, f in items])
-        for k, (t, f) in enumerate(items):
+        for t, f in items:
             near = np.abs(times - t) <= SCORE_WINDOW
             smoothed[id(f)] = scores[near].mean(axis=0)
 
