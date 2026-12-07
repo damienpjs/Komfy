@@ -79,7 +79,7 @@
     "test:coverage": "jest --coverage",
     "test:i18n": "jest src/i18n",
     "test:server": "ruff check server && pytest server/tests",
-    "doctor": "expo-doctor"
+    "doctor": "npx expo-doctor@latest"
   },
   "private": true,
   "expo": {
