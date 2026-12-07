@@ -558,6 +558,10 @@ const HINTS = [
     ['The pods no longer match the project: npm run native -- --clean'],
   ],
   [/Encoding::CompatibilityError/, ['CocoaPods needs a UTF-8 locale: export LANG=en_US.UTF-8']],
+  [
+    /BSErrorCodeDescription = Locked|could not be, unlocked/,
+    ['The iPhone was locked. Unlock it and open Komfy from the home screen: the app is installed.'],
+  ],
 ];
 
 const hintsFor = (output) => HINTS.find(([pattern]) => pattern.test(output))?.[1] ?? [];
@@ -678,7 +682,8 @@ function devicePercent(line) {
   return match && Number(match[1]) <= 100 ? Number(match[1]) : null;
 }
 
-function fail(step, result) {
+// outcome: what is on the iPhone after this step failed.
+function fail(step, result, outcome = 'Not installed.') {
   if (result.interrupted) {
     p.cancel('Stopped.');
     return 130;
@@ -688,7 +693,7 @@ function fail(step, result) {
   if (hints.length) body.push('', ...hints.map((line) => color('bold', line)));
   body.push('', color('dim', `Full log: ${path.relative(ROOT, result.log)}`));
   p.box(body.join('\n'), `${step} failed`, { formatBorder: (text) => color('red', text) });
-  p.outro(color('red', 'Not installed.'));
+  p.outro(color('red', outcome));
   return 1;
 }
 
@@ -786,7 +791,7 @@ async function build(ctx, { mode, clean }) {
     '5-launch.log',
     { statusOf: lastLine },
   );
-  if (!launch.ok) return fail('Launch', launch);
+  if (!launch.ok) return fail('Launch', launch, 'Installed, not launched.');
   timings.push(['Launch', launch.seconds]);
 
   const size = directorySize(app) / 1e6;
