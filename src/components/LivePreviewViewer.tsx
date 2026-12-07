@@ -10,7 +10,9 @@
  * track + round thumb + film icon + k/n counter + LIVE chip vs the thick
  * yellow bar + %): they answer different questions. Keeps the last frame on
  * screen when the job finishes (with a "done" note) instead of going black;
- * swipe down or ✕ dismisses.
+ * swipe down or ✕ dismisses. A single tap on the image toggles the chrome
+ * (top bar + scrubber, progress and Interrupt) for an immersive full-bleed
+ * view, like the gallery ImageViewer.
  */
 
 import { Ionicons } from '@expo/vector-icons';
@@ -176,6 +178,8 @@ export function LivePreviewViewer({
   const running = exec.promptId != null;
   const progress = useJobProgress(null);
   const [confirming, setConfirming] = useState(false);
+  // Immersive mode: a single tap on the image hides the top and bottom bars.
+  const [chromeVisible, setChromeVisible] = useState(true);
   const etaText = etaLabel(t, progress);
   const stepText = progress.fine
     ? t('job.stepOf', { value: progress.value, max: progress.max })
@@ -230,6 +234,18 @@ export function LivePreviewViewer({
       }
     });
 
+  // Single tap → immersive chrome toggle. maxDuration/maxDistance keep a
+  // long press or the start of a swipe-down from also toggling it.
+  const toggleChrome = () => setChromeVisible((v) => !v);
+  const singleTap = Gesture.Tap()
+    .maxDuration(250)
+    .maxDistance(10)
+    .onEnd(() => {
+      'worklet';
+      runOnJS(toggleChrome)();
+    });
+  const imageGesture = Gesture.Race(singleTap, dismissPan);
+
   const animatedStyle = useAnimatedStyle(() => {
     const progress =
       ty.value > 0 && height > 0 ? Math.min(ty.value / (height * 0.6), 1) : 0;
@@ -264,7 +280,7 @@ export function LivePreviewViewer({
             style={styles.container}
             onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
           >
-            <GestureDetector gesture={dismissPan}>
+            <GestureDetector gesture={imageGesture}>
               <Animated.View style={[styles.imageWrap, animatedStyle]}>
                 {frame ? (
                   <Image
@@ -284,103 +300,107 @@ export function LivePreviewViewer({
               </Animated.View>
             </GestureDetector>
 
-            <View style={[styles.topBar, { paddingTop: insets.top + spacing.sm }]}>
-              <Pressable
-                onPress={onClose}
-                hitSlop={12}
-                style={({ pressed }) => [styles.closeBtn, pressed && { opacity: 0.6 }]}
-              >
-                <Ionicons name="close" size={24} color={colors.text} />
-              </Pressable>
-              <View style={styles.titleCol}>
-                {title != null && (
-                  <Text style={styles.title} numberOfLines={1}>
-                    {title}
-                  </Text>
-                )}
-                {progress.phase != null ? (
-                  <Text style={styles.subtitle} numberOfLines={1}>
-                    {phaseLabel(t, progress.phase)}
-                  </Text>
-                ) : (
-                  nodeLabel != null && (
-                    <Text style={styles.subtitle} numberOfLines={1}>
-                      {t('job.previewNode', { node: nodeLabel })}
+            {chromeVisible && (
+              <View style={[styles.topBar, { paddingTop: insets.top + spacing.sm }]}>
+                <Pressable
+                  onPress={onClose}
+                  hitSlop={12}
+                  style={({ pressed }) => [styles.closeBtn, pressed && { opacity: 0.6 }]}
+                >
+                  <Ionicons name="close" size={24} color={colors.text} />
+                </Pressable>
+                <View style={styles.titleCol}>
+                  {title != null && (
+                    <Text style={styles.title} numberOfLines={1}>
+                      {title}
                     </Text>
-                  )
-                )}
-              </View>
-              <View style={styles.liveSlot}>
-                {running && <Text style={styles.liveTag}>{t('job.liveTag')}</Text>}
-              </View>
-            </View>
-
-            <View
-              style={[styles.bottomBar, { paddingBottom: insets.bottom + spacing.md }]}
-            >
-              {history.length > 0 && (
-                <TimelineScrubber
-                  count={history.length}
-                  viewIndex={viewIndex}
-                  onScrub={setViewIndex}
-                />
-              )}
-              {running ? (
-                <>
-                  <View style={styles.progressBlock}>
-                    {(stepText != null || etaText != null) && (
-                      <View style={styles.progressRow}>
-                        <Text style={styles.stepText}>
-                          {stepText ?? ''}
-                          {progress.percent != null ? ` · ${progress.percent} %` : ''}
-                        </Text>
-                        {etaText != null && <Text style={styles.etaText}>{etaText}</Text>}
-                      </View>
-                    )}
-                    <ProgressBar
-                      value={exec.value}
-                      max={exec.max}
-                      indeterminate={exec.max === 0}
-                      signatureHeight={8}
-                    />
-                  </View>
-                  {canInterrupt && (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityState={{ disabled: interrupting, busy: interrupting }}
-                      disabled={interrupting}
-                      onPress={() => setConfirming(true)}
-                      style={({ pressed }) => [
-                        styles.stopBtn,
-                        pressed && { opacity: 0.8 },
-                        interrupting && { opacity: 0.5 },
-                      ]}
-                    >
-                      <View style={styles.stopSquare} />
-                      <Text style={styles.stopText}>
-                        {interrupting ? t('job.interrupting') : t('job.interrupt')}
-                      </Text>
-                    </Pressable>
                   )}
-                </>
-              ) : (
-                <View style={styles.finishedRow}>
-                  <Ionicons
-                    name="checkmark-circle"
-                    size={22}
-                    color={colors.success}
-                  />
-                  <View style={styles.finishedCol}>
-                    <Text style={styles.finishedTitle}>
-                      {t('job.livePreviewFinished')}
+                  {progress.phase != null ? (
+                    <Text style={styles.subtitle} numberOfLines={1}>
+                      {phaseLabel(t, progress.phase)}
                     </Text>
-                    <Text style={styles.finishedHint}>
-                      {t('job.livePreviewFinishedHint')}
-                    </Text>
-                  </View>
+                  ) : (
+                    nodeLabel != null && (
+                      <Text style={styles.subtitle} numberOfLines={1}>
+                        {t('job.previewNode', { node: nodeLabel })}
+                      </Text>
+                    )
+                  )}
                 </View>
-              )}
-            </View>
+                <View style={styles.liveSlot}>
+                  {running && <Text style={styles.liveTag}>{t('job.liveTag')}</Text>}
+                </View>
+              </View>
+            )}
+
+            {chromeVisible && (
+              <View
+                style={[styles.bottomBar, { paddingBottom: insets.bottom + spacing.md }]}
+              >
+                {history.length > 0 && (
+                  <TimelineScrubber
+                    count={history.length}
+                    viewIndex={viewIndex}
+                    onScrub={setViewIndex}
+                  />
+                )}
+                {running ? (
+                  <>
+                    <View style={styles.progressBlock}>
+                      {(stepText != null || etaText != null) && (
+                        <View style={styles.progressRow}>
+                          <Text style={styles.stepText}>
+                            {stepText ?? ''}
+                            {progress.percent != null ? ` · ${progress.percent} %` : ''}
+                          </Text>
+                          {etaText != null && <Text style={styles.etaText}>{etaText}</Text>}
+                        </View>
+                      )}
+                      <ProgressBar
+                        value={exec.value}
+                        max={exec.max}
+                        indeterminate={exec.max === 0}
+                        signatureHeight={8}
+                      />
+                    </View>
+                    {canInterrupt && (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityState={{ disabled: interrupting, busy: interrupting }}
+                        disabled={interrupting}
+                        onPress={() => setConfirming(true)}
+                        style={({ pressed }) => [
+                          styles.stopBtn,
+                          pressed && { opacity: 0.8 },
+                          interrupting && { opacity: 0.5 },
+                        ]}
+                      >
+                        <View style={styles.stopSquare} />
+                        <Text style={styles.stopText}>
+                          {interrupting ? t('job.interrupting') : t('job.interrupt')}
+                        </Text>
+                      </Pressable>
+                    )}
+                  </>
+                ) : (
+                  <View style={styles.finishedRow}>
+                    <Ionicons
+                      name="checkmark-circle"
+                      size={22}
+                      color={colors.success}
+                    />
+                    <View style={styles.finishedCol}>
+                      <Text style={styles.finishedTitle}>
+                        {t('job.livePreviewFinished')}
+                      </Text>
+                      <Text style={styles.finishedHint}>
+                        {t('job.livePreviewFinishedHint')}
+                      </Text>
+                    </View>
+                  </View>
+                )}
+              </View>
+            )}
           </View>
           <InterruptSheet
             theme="dark"
