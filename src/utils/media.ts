@@ -4,6 +4,8 @@
  * next to them in the output/input roots.
  */
 
+import { Dimensions, PixelRatio } from 'react-native';
+
 /** Still-image extensions rendered by expo-image. */
 export const IMAGE_RE = /\.(png|jpe?g|webp|gif)$/i;
 
@@ -29,3 +31,15 @@ const HEIF_MIME = /^image\/hei[cf]/i;
 export function isHeif(name: string, mimeType?: string | null): boolean {
   return HEIF_EXT.test(name) || (mimeType != null && HEIF_MIME.test(mimeType));
 }
+
+/**
+ * Short side of a tile picture, in px: the largest cell the grid can show
+ * (2 columns across the screen's short side), rounded up to 128 so pinching
+ * between column counts reuses the same cached file. Capped at 768: past
+ * that a tablet tile gains nothing visible for its weight.
+ */
+export const IMAGE_THUMB_SIDE = (() => {
+  const { width, height } = Dimensions.get('screen');
+  const px = (Math.min(width, height) / 2) * PixelRatio.get();
+  return Math.min(768, Math.max(256, Math.ceil(px / 128) * 128));
+})();

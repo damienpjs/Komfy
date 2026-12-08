@@ -227,6 +227,12 @@ export interface ComfyClient {
    */
   thumbUrl(path: string, height: number, version?: number): string;
   /**
+   * A still image (or a clip's first frame) as a small JPEG, `side` px on its
+   * short side, never upscaled (komfy-listing GET /komfy/thumb): the image
+   * tiles of the gallery and the pickers, instead of the full PNG.
+   */
+  tileUrl(path: string, side: number, version?: number): string;
+  /**
    * Exact decoded frame count, frame rate and size of a clip (GET
    * /komfy/video-info): what the viewer's frame numbers refer to.
    */
@@ -450,6 +456,14 @@ export function createClient(baseUrl: string): ComfyClient {
 
     thumbUrl: (path, height, version) =>
       `${base}/komfy/thumb?path=${encodeURIComponent(path)}&height=${height}` +
+      (version != null ? `&v=${version}` : ''),
+
+    // `height=0`: a komfy-listing older than `side` ignores it and answers a
+    // 320 px frame by default, which the disk cache would keep for good.
+    // An out-of-range height makes that server refuse (400) instead, so the
+    // tile falls back to the full image; a current one reads `side` only.
+    tileUrl: (path, side, version) =>
+      `${base}/komfy/thumb?path=${encodeURIComponent(path)}&side=${side}&height=0` +
       (version != null ? `&v=${version}` : ''),
 
     wsUrl: (clientId) =>

@@ -14,7 +14,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { ComfyApiError, createClient } from '../api/client';
 import { useSettings } from '../store/settings';
-import { isVideoPath, MEDIA_RE } from '../utils/media';
+import { IMAGE_THUMB_SIDE, isVideoPath, MEDIA_RE } from '../utils/media';
 
 /** Root folders exposed at the top of the gallery tree. */
 export type GalleryRoot = 'output' | 'input';
@@ -167,5 +167,14 @@ export function useGallery() {
     /** A video's first frame as a small JPEG (komfy-listing), versioned like viewUrl. */
     thumbUrl: (image: GalleryImage, height: number) =>
       client.thumbUrl(image.path, height, image.mtime),
+    /**
+     * Grid tile of a still image: a small server JPEG when komfy-listing is
+     * there (the grid then downloads ~70 KB per cell instead of a ~1.5 MB
+     * PNG), the image itself otherwise.
+     */
+    tileUrl: (image: GalleryImage) =>
+      tree.data
+        ? client.tileUrl(image.path, IMAGE_THUMB_SIDE, image.mtime)
+        : client.viewUrl(image.filename, image.subfolder, image.root, image.mtime),
   };
 }

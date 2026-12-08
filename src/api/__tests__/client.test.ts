@@ -155,6 +155,8 @@ describe('URLs', () => {
     expect(c.filmstripUrl('output/v.mp4', 8, 64, 9)).toMatch(/&v=9$/);
     expect(c.thumbUrl('output/v.mp4', 128)).toBe(`${BASE}/komfy/thumb?path=output%2Fv.mp4&height=128`);
     expect(c.thumbUrl('output/v.mp4', 128, 5)).toMatch(/&v=5$/);
+    expect(c.tileUrl('output/a b.png', 640)).toBe(`${BASE}/komfy/thumb?path=output%2Fa%20b.png&side=640&height=0`);
+    expect(c.tileUrl('output/a.png', 640, 7)).toMatch(/&v=7$/);
     expect(c.wsUrl('komfy 1')).toBe('ws://100.64.0.1:8188/ws?clientId=komfy%201');
     expect(createClient('https://comfy.example.ts.net').wsUrl('c')).toBe('wss://comfy.example.ts.net/ws?clientId=c');
   });

@@ -117,3 +117,28 @@ def test_leaves_srgb_and_profile_less_pictures_alone():
     Image.new("RGB", (4, 4), "red").save(buf, "PNG")
     assert listing.to_srgb(buf.getvalue()) is None
     assert listing.to_srgb(b"not an image") is None
+
+
+def _jpeg_size(data):
+    img = Image.open(io.BytesIO(data))
+    assert img.format == "JPEG"
+    return img.size
+
+
+def test_thumbnails_pictures_by_their_short_side(tmp_path):
+    tall = tmp_path / "tall.png"
+    Image.new("RGBA", (832, 1216), (255, 0, 0, 0)).save(tall)
+    assert _jpeg_size(listing.thumbnail(str(tall), side=512)) == (512, 748)
+    # Transparent pixels land on mid gray, not black.
+    corner = Image.open(io.BytesIO(listing.thumbnail(str(tall), side=64))).getpixel((0, 0))
+    assert all(abs(c - 128) < 8 for c in corner)
+    # Never upscaled.
+    assert _jpeg_size(listing.thumbnail(str(tall), side=1024)) == (832, 1216)
+
+
+def test_thumbnails_apply_the_exif_orientation(tmp_path):
+    photo = tmp_path / "photo.jpg"
+    exif = Image.Exif()
+    exif[0x0112] = 6  # rotate 90° clockwise to display
+    Image.new("RGB", (1200, 800), "blue").save(photo, exif=exif)
+    assert _jpeg_size(listing.thumbnail(str(photo), side=400)) == (400, 600)

@@ -12,7 +12,6 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useNavigation, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -65,6 +64,7 @@ import { ImageViewer, type Rect, type Size } from './ImageViewer';
 import { OutputDirPicker } from './OutputDirPicker';
 import { RemixSheet, type RemixSheetState } from './RemixSheet';
 import { RenameDialog, type RenameTarget } from './RenameDialog';
+import { ImageThumb } from './ImageThumb';
 import { VIDEO_THUMB_HEIGHT, VideoThumb } from './VideoThumb';
 import {
   listDirectory,
@@ -915,14 +915,14 @@ export function GalleryBrowser() {
             recyclingKey={image.path}
           />
         ) : (
-          <Image
-            source={{ uri: gallery.viewUrl(image) }}
+          <ImageThumb
+            uri={gallery.tileUrl(image)}
+            fallbackUri={gallery.viewUrl(image)}
             style={styles.thumb}
-            contentFit="cover"
-            cachePolicy="disk"
             recyclingKey={image.path}
-            transition={100}
             onLoad={(e) => {
+              // Only the aspect ratio matters here (the opening flight): a
+              // tile is a downscaled copy of the image.
               thumbSizes.current[image.path] = {
                 width: e.source.width,
                 height: e.source.height,
@@ -1067,6 +1067,10 @@ export function GalleryBrowser() {
           numColumns={columns}
           keyExtractor={(e) => (e.kind === 'dir' ? `d:${e.name}` : e.path)}
           renderItem={renderEntry}
+          // Default 21 = ten screens mounted below the fold on arrival, each
+          // cell starting its download alongside the visible ones. Seven
+          // keeps three screens of lead, plenty for a ~70 KB tile.
+          windowSize={7}
           columnWrapperStyle={{ gap: spacing.xs }}
           // Index = row (FlatList hands rows to VirtualizedList). Offsets
           // include the row gap, so spacers and cells line up.
@@ -1128,6 +1132,7 @@ export function GalleryBrowser() {
           images={viewer.images}
           initialIndex={viewer.index}
           viewUrl={gallery.viewUrl}
+          tileUrl={gallery.tileUrl}
           frameUrl={gallery.frameUrl}
           originRect={viewer.origin}
           knownSizes={viewer.sizes}

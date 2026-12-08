@@ -14,7 +14,6 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -36,6 +35,7 @@ import { MIN_TOUCH_TARGET, radii, spacing, typography } from '../theme/tokens';
 import { makeStyles, useTheme } from '../theme/theme';
 import { uploadName } from '../utils/imageUpload';
 import { listDirectory, type LoraDirEntry } from '../utils/pathTree';
+import { ImageThumb } from './ImageThumb';
 import { VIDEO_THUMB_HEIGHT, VideoThumb } from './VideoThumb';
 
 const COLUMNS = 3;
@@ -199,13 +199,11 @@ export function MediaPickerSheet({
             recyclingKey={item.path}
           />
         ) : (
-          <Image
-            source={{ uri: gallery.viewUrl(item) }}
+          <ImageThumb
+            uri={gallery.tileUrl(item)}
+            fallbackUri={gallery.viewUrl(item)}
             style={styles.fill}
-            contentFit="cover"
-            cachePolicy="disk"
             recyclingKey={item.path}
-            transition={100}
           />
         )}
         {on && (
