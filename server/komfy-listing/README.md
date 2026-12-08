@@ -72,6 +72,13 @@ Routes:
   of clips stays cheap. The video tiles of the gallery and of the in-app
   picker; the app versions the URL with the file's mtime. Same `400`
   errors as above.
+- `GET /komfy/thumb?path=output/sub/a.png&side=640`: the same JPEG for a
+  still image (or a clip), `side` px on its short side (16 to 1024, never
+  upscaled), EXIF orientation applied, alpha flattened on mid gray, ICC
+  profile kept. About 30 ms and 70 KB for an 832×1216 PNG of 1.5 MB: the
+  image tiles of the gallery and the picker. With `side`, `height` is
+  ignored: the app sends `height=0` so that a server older than `side`
+  refuses (400) rather than answer its 320 px default.
 - `GET /komfy/video-info?path=output/sub/clip.mp4`: `{frames, fps, width,
   height, mtime}`, `frames` counted by decoding the clip (what the viewer's
   frame numbers refer to), since container metadata can be off by one.

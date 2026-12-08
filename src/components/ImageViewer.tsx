@@ -81,6 +81,12 @@ interface Props {
   initialIndex: number;
   viewUrl: (image: GalleryImage) => string;
   /**
+   * URL of the caller's grid tile for an image (useGallery.tileUrl), already
+   * in the disk cache: it flies on open and stands in while the full image
+   * downloads. Without it the full image is used for both.
+   */
+  tileUrl?: (image: GalleryImage) => string;
+  /**
    * URL of the lossless PNG of a video's frame shown at `seconds`
    * (ComfyClient.frameUrl). When provided, pausing a video shows a "save
    * frame" button in the top bar.
@@ -93,7 +99,10 @@ interface Props {
   onClose: (flew: boolean) => void;
   /** Window rect of the tapped thumbnail: the opening flight starts there. */
   originRect?: Rect | null;
-  /** Intrinsic sizes already known by the caller (loaded thumbnails). */
+  /**
+   * Sizes of the caller's loaded tiles: only their aspect ratio is used (the
+   * opening flight), a tile being a downscaled copy.
+   */
   knownSizes?: Record<string, Size>;
   /**
    * Window rect of an item's thumbnail (scrolled into view first), or null
@@ -199,9 +208,12 @@ function ZoomablePage({
   onToggleChrome,
   onImageSize,
   onImageError,
+  placeholderUri,
 }: {
   path: string;
   uri: string;
+  /** The grid tile, shown (contained) while the full image downloads. */
+  placeholderUri?: string;
   width: number;
   height: number;
   /** 0 → 1 as the image is dragged down: fades the backdrop and chrome. */
@@ -420,6 +432,8 @@ function ZoomablePage({
           <Image
             key={attempt}
             source={{ uri: `${uri}${attempt > 0 ? `&retry=${attempt}` : ''}` }}
+            placeholder={placeholderUri ? { uri: placeholderUri } : undefined}
+            placeholderContentFit="contain"
             style={{ width, height }}
             contentFit="contain"
             cachePolicy="disk"
@@ -744,6 +758,7 @@ export function ImageViewer({
   images,
   initialIndex,
   viewUrl,
+  tileUrl,
   frameUrl,
   onClose,
   originRect,
@@ -787,11 +802,12 @@ export function ImageViewer({
   const [detailsVisible, setDetailsVisible] = useState(false);
   // Intrinsic pixel sizes reported by loaded pages (image load or video track),
   // keyed by path — feeds the details sheet's dimensions row for both media.
-  // Seeded with the grid's loaded thumbnails so the opening flight knows the
-  // aspect ratio before the full-screen page has loaded.
-  const [imageSizes, setImageSizes] = useState<Record<string, Size>>(
-    () => knownSizes ?? {},
-  );
+  const [imageSizes, setImageSizes] = useState<Record<string, Size>>({});
+  // The grid's loaded tiles: downscaled, so only their aspect ratio counts,
+  // which lets the opening flight start before the full image has loaded.
+  const [tileSizes] = useState<Record<string, Size>>(() => knownSizes ?? {});
+  const flightSize = (path: string): Size | undefined =>
+    imageSizes[path] ?? tileSizes[path];
   // Clip durations (seconds) reported by loaded video pages, keyed by path.
   const [durations, setDurations] = useState<Record<string, number>>({});
   // Measured caption height, so the video scrubber stays above it.
@@ -973,7 +989,11 @@ export function ImageViewer({
       launched: false,
       landed: false,
     };
-    setFlightUri(viewUrl(item));
+    // The full image once loaded, else the tile the grid already cached:
+    // the flight then never waits on a download.
+    setFlightUri(
+      tileUrl && !loadedRef.current.has(item.path) ? tileUrl(item) : viewUrl(item),
+    );
     setTimeout(launchFlight, 250);
   };
 
@@ -986,7 +1006,7 @@ export function ImageViewer({
   // aspect ratio are known, else fade in.
   const beginOpen = (w: number, h: number) => {
     const item = items[index];
-    const size = item ? imageSizes[item.path] : undefined;
+    const size = item ? flightSize(item.path) : undefined;
     if (originRect && item && !item.isVideo && size) {
       startFlight(item, toLocal(originRect), containRect(size, w, h), false);
     } else {
@@ -1001,7 +1021,7 @@ export function ImageViewer({
     closingRef.current = true;
     setDetailsVisible(false);
     const item = current;
-    const size = item ? imageSizes[item.path] : undefined;
+    const size = item ? flightSize(item.path) : undefined;
     const target =
       item && !item.isVideo && size && pageSize && getThumbRect
         ? await getThumbRect(item)
@@ -1169,6 +1189,7 @@ export function ImageViewer({
                     <ZoomablePage
                       path={item.path}
                       uri={viewUrl(item)}
+                      placeholderUri={tileUrl?.(item)}
                       width={pageSize.w}
                       height={pageSize.h}
                       dragProgress={dragProgress}
@@ -1178,8 +1199,6 @@ export function ImageViewer({
                       onShowDetails={() => setDetailsVisible(true)}
                       onToggleChrome={() => setChromeVisible((v) => !v)}
                       onImageSize={(size) => {
-                        // The thumbnail's size may be a downscaled decode:
-                        // the full image's own size wins.
                         setImageSizes((prev) =>
                           prev[item.path]?.width === size.width &&
                           prev[item.path]?.height === size.height

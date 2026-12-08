@@ -28,7 +28,7 @@ import time
 import unicodedata
 
 from aiohttp import web
-from PIL import Image, ImageCms
+from PIL import Image, ImageCms, ImageOps, UnidentifiedImageError
 
 import folder_paths
 from server import PromptServer
@@ -734,43 +734,89 @@ async def komfy_frame(request):
     return web.Response(body=png, content_type="image/png", headers=headers)
 
 
-def thumbnail(path, height):
-    """The clip's first frame, `height` px high, as JPEG bytes: a gallery or
-    picker tile. Decodes one frame (no seek, no count), so a grid of dozens
-    of clips stays cheap."""
+def _thumb_size(width, height, target_height=None, side=None):
+    """Thumbnail size keeping the ratio: `target_height` px high, or `side`
+    px on the short side (never upscaled). Even width, as swscale likes."""
+    if side is not None:
+        scale = min(1.0, side / min(width, height))
+        new_h = max(2, int(round(height * scale / 2)) * 2)
+    else:
+        scale = target_height / height
+        new_h = target_height
+    return max(2, int(round(width * scale / 2)) * 2), new_h
+
+
+def _video_thumbnail(path, height, side):
     import av
 
     with av.open(path) as container:
         stream = _video_stream(container)
         for frame in container.decode(stream):
-            width = max(2, int(round(frame.width * height / frame.height / 2)) * 2)
-            rgb = frame.reformat(width=width, height=height, format="rgb24").to_ndarray()
-            break
+            width, new_h = _thumb_size(frame.width, frame.height, height, side)
+            return Image.fromarray(
+                frame.reformat(width=width, height=new_h, format="rgb24").to_ndarray()
+            ), None
+    raise ValueError("no decodable frame")
+
+
+def _image_thumbnail(path, height, side):
+    """A still image shrunk for a grid tile. EXIF orientation applied, alpha
+    flattened on mid gray (reads in both themes), the RGB source's ICC
+    profile kept so a Display P3 photo keeps its colours."""
+    with Image.open(path) as img:
+        if side is not None:
+            # JPEG: decode at a reduced scale straight away (the short side
+            # does not depend on the EXIF rotation applied after).
+            img.draft("RGB", _thumb_size(img.width, img.height, side=side))
+        icc = img.info.get("icc_profile") if img.mode in ("RGB", "RGBA") else None
+        img = ImageOps.exif_transpose(img)
+        size = _thumb_size(img.width, img.height, height, side)
+        if img.mode in ("RGBA", "LA", "PA") or (img.mode == "P" and "transparency" in img.info):
+            rgba = img.convert("RGBA")
+            img = Image.new("RGB", rgba.size, (128, 128, 128))
+            img.paste(rgba, mask=rgba.getchannel("A"))
         else:
-            raise ValueError("no decodable frame")
+            img = img.convert("RGB")
+        return img.resize(size, Image.Resampling.LANCZOS, reducing_gap=3.0), icc
+
+
+def thumbnail(path, height=None, side=None):
+    """A small JPEG of an image or of a clip's first frame, `height` px high
+    or `side` px on its short side: a gallery or picker tile. A clip costs a
+    single decoded frame (no seek, no count), a picture one decode at most,
+    so a grid of dozens stays cheap."""
+    try:
+        img, icc = _image_thumbnail(path, height, side)
+    except UnidentifiedImageError:
+        img, icc = _video_thumbnail(path, height, side)
     buf = io.BytesIO()
-    Image.fromarray(rgb).save(buf, format="JPEG", quality=82)
+    img.save(buf, format="JPEG", quality=82, **({"icc_profile": icc} if icc else {}))
     return buf.getvalue()
 
 
 @PromptServer.instance.routes.get("/komfy/thumb")
 async def komfy_thumb(request):
-    """GET /komfy/thumb?path=output/sub/clip.mp4&height=320 → image/jpeg: the
-    clip's first frame, for the video tiles of the gallery and the video
-    picker (the app versions the URL with the file's mtime). Errors are 400
-    like /komfy/frame."""
+    """GET /komfy/thumb?path=output/sub/a.png&side=640 (short side, images
+    and clips) or &height=480 (clips, the original form) → image/jpeg: the
+    tiles of the gallery and of the pickers (the app versions the URL with
+    the file's mtime). Errors are 400 like /komfy/frame."""
     target, err = _video_target(request.query.get("path", ""))
     if err:
         return web.json_response({"error": err}, status=400)
+    height = side = None
     try:
-        height = int(request.query.get("height", "320"))
-        assert 16 <= height <= 720
+        if "side" in request.query:
+            side = int(request.query["side"])
+            assert 16 <= side <= 1024
+        else:
+            height = int(request.query.get("height", "320"))
+            assert 16 <= height <= 720
     except (ValueError, AssertionError):
-        return web.json_response({"error": "expected height 16..720"}, status=400)
+        return web.json_response({"error": "expected side 16..1024 or height 16..720"}, status=400)
     try:
-        jpeg = await asyncio.to_thread(thumbnail, target, height)
+        jpeg = await asyncio.to_thread(thumbnail, target, height, side)
     except Exception as e:
-        return web.json_response({"error": f"could not decode the clip: {e}"}, status=400)
+        return web.json_response({"error": f"could not decode the file: {e}"}, status=400)
     return web.Response(body=jpeg, content_type="image/jpeg")
 
 
@@ -867,8 +913,6 @@ def match_frame(video, image_path):
         rate = stream.average_rate or stream.guessed_rate
         w, h = _small_size(stream.codec_context.width, stream.codec_context.height, 96)
         with Image.open(image_path) as img:
-            from PIL import ImageOps
-
             probe = np.asarray(
                 ImageOps.exif_transpose(img).convert("L").resize((w, h), Image.BILINEAR),
                 dtype=np.float32,
