@@ -6,7 +6,7 @@ loads VoxCPM2 from <voxcpm>/checkpoints, writes one WAV and exits, so every
 byte goes back to the OS.
 
 Two ways to set the tone, both with the voice sample as `reference_wav_path`
-(the timbre):
+(the timbre; without one, VoxCPM2 designs a voice from the instruction):
   - the text starts with a parenthesised instruction (the emotion), which
     VoxCPM2 reads as a style direction and does not say;
   - a tone clip as `prompt_wav_path` + `prompt_text`: VoxCPM2 continues the
@@ -93,10 +93,12 @@ def main():
 
     kwargs = dict(
         text=job["text"],
-        reference_wav_path=job["speaker"],
         cfg_value=float(job["cfg"]),
         inference_timesteps=int(job["steps"]),
     )
+    # No speaker: voice design, the voice comes from the instruction alone.
+    if job.get("speaker"):
+        kwargs["reference_wav_path"] = job["speaker"]
     if prompt_wav:
         kwargs.update(prompt_wav_path=prompt_wav, prompt_text=prompt_text)
     print(f"text: {job['text']}", flush=True)

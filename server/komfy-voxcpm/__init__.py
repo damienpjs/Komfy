@@ -1,8 +1,20 @@
-"""Komfy: a line said in a cloned voice with VoxCPM2 (ComfyUI custom node).
+"""Komfy: voices with VoxCPM2 and CosyVoice3 (ComfyUI custom node).
 
-`KomfyVoxCPM` says a line in a saved or uploaded voice, in any of VoxCPM2's
-30 languages (French and English among them, detected from the text, no
-language to pick). The tone comes from one of two places:
+`KomfyVoxCPM` has three tasks (the `task` input, `say` when absent, as in
+graphs made before it existed):
+
+  - say: a line in a saved or uploaded voice, in any of VoxCPM2's 30
+    languages (French and English among them, detected from the text, no
+    language to pick), with an emotion or the tone of a clip (below);
+  - convert: the speech of a clip (`source_audio`, the sound of a video
+    too) said again in the chosen voice by CosyVoice3's voice conversion,
+    same words, rhythm and intonation. No text, no VoxCPM2 pass;
+  - create: a new voice sample, either designed by VoxCPM2 from a written
+    description (no reference audio: each seed gives another voice, and the
+    take is not saved, the app sends a keeper back as a recording) or
+    recorded (`voice_audio`, saved in models/voices under `save_voice_as`).
+
+In the say task the tone comes from one of two places:
 
   - an emotion (a short English instruction VoxCPM2 reads before the text,
     e.g. "(sarcastic, mocking, exasperated)"), plus optional free words;
@@ -95,6 +107,8 @@ EMOTIONS = {
 }
 TONE_MODES = ("emotion", "clip")
 TONE_FROM = ("other_voice", "same_voice")
+TASKS = ("say", "convert", "create")
+CREATE_FROM = ("description", "recording")
 
 # A tone clip is continued by VoxCPM2: a few seconds are enough, a long one
 # slows the render and drifts. Without a transcript the clip is cut to this
@@ -102,8 +116,10 @@ TONE_FROM = ("other_voice", "same_voice")
 TONE_AUTO_SECONDS = 15.0
 TONE_MAX_SECONDS = 30.0
 # CosyVoice3 extracts speech tokens from at most 30 s: the voice sample given
-# to the conversion is cut to this.
+# to the conversion is cut to this, and a clip to convert must fit in it
+# (its frontend asserts on the 16 kHz copy).
 VC_TARGET_SECONDS = 25.0
+VC_SOURCE_MAX_SECONDS = 30.0
 # The voice sample: 10 to 25 s is what clones best; a longer recording is cut
 # rather than slowing every render.
 SPEAKER_MAX_SECONDS = 30.0
@@ -376,17 +392,36 @@ def _same_file(a, b):
                 return True
 
 
+def _instruction_words(raw):
+    """Free words for a parenthesised instruction: parentheses stripped, so
+    they cannot close the instruction early, and spaces collapsed."""
+    words = re.sub(r"[()]", " ", raw or "")
+    return re.sub(r"\s+", " ", words).strip(" ,")
+
+
 def _style_prefix(emotion, style):
     """The parenthesised instruction VoxCPM2 reads before the text: the
-    emotion's words, then the user's own (parentheses stripped, so they
-    cannot close the instruction early)."""
-    words = [EMOTIONS.get(emotion, "")]
-    extra = re.sub(r"[()]", " ", style or "")
-    extra = re.sub(r"\s+", " ", extra).strip(" ,")
-    if extra:
-        words.append(extra)
+    emotion's words, then the user's own."""
+    words = [EMOTIONS.get(emotion, ""), _instruction_words(style)]
     words = [w for w in words if w]
     return f"({', '.join(words)})" if words else ""
+
+
+def _convert(source, speaker, tmpdir, env, seed, what):
+    """`source` said again in the voice of `speaker` (CosyVoice3), as a WAV."""
+    cosy_root, cosy_python, cosy_model = _cosy_paths()
+    target = _to_wav(speaker, os.path.join(tmpdir, "vc-target.wav"), env, VC_TARGET_SECONDS)
+    converted = os.path.join(tmpdir, "converted.wav")
+    vc_job = {"model_dir": cosy_model, "source": source, "target": target,
+              "output": converted, "seed": int(seed)}
+    vc_path = os.path.join(tmpdir, "vc-job.json")
+    with open(vc_path, "w", encoding="utf-8") as f:
+        json.dump(vc_job, f)
+    print(f"[komfy-voxcpm] converting {what} into the chosen voice (CosyVoice3)")
+    _run([cosy_python, VC_RUNNER, vc_path], env, cosy_root, "CosyVoice3 conversion")
+    if not os.path.isfile(converted):
+        raise RuntimeError("CosyVoice3 exited without writing the converted clip")
+    return converted
 
 
 def _render_clip(speech, out_path, graph, folder, env):
@@ -447,7 +482,8 @@ def _output_path(prefix):
 # --------------------------------------------------------------------------
 
 class KomfyVoxCPM:
-    """A line in a cloned voice (VoxCPM2), with an emotion or a tone clip."""
+    """A line in a cloned voice (VoxCPM2), a clip converted into it
+    (CosyVoice3), or a new voice sample."""
 
     @classmethod
     def INPUT_TYPES(cls):
@@ -496,6 +532,26 @@ class KomfyVoxCPM:
                     "tooltip": "With a new sample: also save it as models/voices/<name>.wav",
                 }),
                 "tone_audio": ("AUDIO", {"tooltip": "The tone clip (tone_mode clip)"}),
+                # Optional so that graphs made before the tasks still run (as say).
+                "task": (list(TASKS), {
+                    "default": "say",
+                    "tooltip": "say: the text; convert: source_audio said again in the voice; "
+                               "create: a new voice sample (create_from)",
+                }),
+                "source_audio": ("AUDIO", {"tooltip": "The clip to convert (task convert), up to 30 s"}),
+                "create_from": (list(CREATE_FROM), {
+                    "default": "description",
+                    "tooltip": "description: designed by VoxCPM2 from `design` (not saved); "
+                               "recording: voice_audio, saved as save_voice_as",
+                }),
+                "design": ("STRING", {
+                    "multiline": True, "default": "",
+                    "tooltip": "The voice to invent (task create, from a description)",
+                }),
+                "sample_text": ("STRING", {
+                    "multiline": True, "default": "",
+                    "tooltip": "What the designed voice says (task create, from a description)",
+                }),
             },
             "hidden": {"komfy_graph": "PROMPT"},
         }
@@ -507,41 +563,64 @@ class KomfyVoxCPM:
 
     def generate(self, engine, voice, text, tone_mode, emotion, style, tone_from, tone_text,
                  cfg, steps, seed, filename_prefix, voice_audio=None, save_voice_as="",
-                 tone_audio=None, komfy_graph=None):
+                 tone_audio=None, task="say", source_audio=None, create_from="description",
+                 design="", sample_text="", komfy_graph=None):
         problem = _install_problem()
         if problem is not None:
             raise RuntimeError(f"VoxCPM2 is not installed: {problem}. See server/komfy-voxcpm/README.md")
         root, python, checkpoints, asr = _voxcpm_paths()
-        if not text.strip():
-            raise ValueError("The text to say is empty")
+        task = task or "say"
+        if task not in TASKS:
+            raise ValueError(f"task {task} is not one of {', '.join(TASKS)}")
+        if create_from not in CREATE_FROM:
+            raise ValueError(f"create_from {create_from} is not one of {', '.join(CREATE_FROM)}")
         if tone_mode not in TONE_MODES:
             raise ValueError(f"tone_mode {tone_mode} is not one of {', '.join(TONE_MODES)}")
         if emotion not in EMOTIONS:
             raise ValueError(f"Emotion {emotion} is not one of {', '.join(EMOTIONS)}")
         if tone_from not in TONE_FROM:
             raise ValueError(f"tone_from {tone_from} is not one of {', '.join(TONE_FROM)}")
-        use_clip = tone_mode == "clip"
+        say, converting, creating = task == "say", task == "convert", task == "create"
+        designing = creating and create_from == "description"
+        recording = creating and create_from == "recording"
+        if say and not text.strip():
+            raise ValueError("The text to say is empty")
+        use_clip = say and tone_mode == "clip"
         if use_clip and tone_audio is None:
             raise ValueError("Tone from a clip, but no tone clip was given")
+        if converting and source_audio is None:
+            raise ValueError("Convert a clip, but no clip to convert was given")
+        description = _instruction_words(design)
+        if designing and not description:
+            raise ValueError("Describe the voice to create")
+        if designing and not (sample_text or "").strip():
+            raise ValueError("Type what the new voice says")
+        if recording and voice_audio is None:
+            raise ValueError("Create a voice from a recording, but no recording was given")
+        if recording and not (save_voice_as or "").strip():
+            raise ValueError("Give the new voice a name to save it under")
         device = os.environ.get("KOMFY_VOXCPM_DEVICE", "auto").strip().lower()
         if device not in DEVICES:
             raise ValueError(f"KOMFY_VOXCPM_DEVICE={device} is not one of {', '.join(DEVICES)}")
         cfg = max(1.0, min(4.0, float(cfg)))
         steps = max(4, min(30, int(steps)))
         transcript = (tone_text or "").strip()
-        convert = use_clip and tone_from == "other_voice"
+        convert_tone = use_clip and tone_from == "other_voice"
         # Checked before any render, so a missing piece fails in a second.
         if use_clip and not transcript and _asr_problem():
             raise RuntimeError(f"No transcript and no Whisper to make one: {_asr_problem()}. "
                                "Type what the tone clip says, or see README")
-        if convert and _cosy_problem():
+        if convert_tone and _cosy_problem():
             raise RuntimeError(f"Converting the tone clip needs CosyVoice3: {_cosy_problem()}. "
                                "Pick 'same voice' if the clip is already in this voice, or see README")
+        if converting and _cosy_problem():
+            raise RuntimeError(f"Converting a clip needs CosyVoice3: {_cosy_problem()}. See README")
 
         # Checked before the render: a name already taken by another sample
-        # is refused, the same sample saved again (a remix) is accepted.
+        # is refused, the same sample saved again (a remix) is accepted. A
+        # designed voice is never saved here.
         save_path = None
-        if voice_audio is not None and (save_voice_as or "").strip():
+        if voice_audio is not None and not designing and (save_voice_as or "").strip():
             name = _sanitize_name(save_voice_as)
             if not name:
                 raise ValueError(f"'{save_voice_as}' is not a usable voice name")
@@ -556,70 +635,79 @@ class KomfyVoxCPM:
         tmpdir = tempfile.mkdtemp(prefix="komfy-voxcpm-", dir=folder_paths.get_temp_directory())
         try:
             env = _child_env()
-            if voice_audio is not None:
+            speaker = sample = None
+            if voice_audio is not None and not designing:
                 sample = os.path.join(tmpdir, "sample.wav")
                 _write_wav(voice_audio, sample)
                 if save_path and os.path.isfile(save_path) and not _same_file(sample, save_path):
                     raise ValueError(
                         f"A voice named '{os.path.basename(save_path)[:-4]}' already exists: pick another name")
                 speaker = _to_wav(sample, os.path.join(tmpdir, "speaker.wav"), env, SPEAKER_MAX_SECONDS)
-            else:
+            elif not designing:
                 if voice == NO_VOICE:
-                    raise ValueError("No voice: pick a saved voice or add a new voice sample")
-                sample = folder_paths.get_full_path("voices", voice)
-                if not sample:
+                    raise ValueError("No voice: pick a saved voice, or create one first (task create)")
+                saved = folder_paths.get_full_path("voices", voice)
+                if not saved:
                     raise RuntimeError(f"Voice '{voice}' not found in models/voices")
-                speaker = _to_wav(sample, os.path.join(tmpdir, "speaker.wav"), env, SPEAKER_MAX_SECONDS)
+                speaker = _to_wav(saved, os.path.join(tmpdir, "speaker.wav"), env, SPEAKER_MAX_SECONDS)
+            who = "design" if designing else "upload" if voice_audio is not None else voice
 
-            prompt_wav = None
-            if use_clip:
-                raw = os.path.join(tmpdir, "tone-raw.wav")
-                seconds = _write_wav(tone_audio, raw)
-                if transcript and seconds > TONE_MAX_SECONDS:
-                    raise ValueError(f"The tone clip lasts {seconds:.1f} s: keep it under "
-                                     f"{TONE_MAX_SECONDS:.0f} s (a few seconds are enough)")
-                limit = None if transcript else TONE_AUTO_SECONDS
-                prompt_wav = _to_wav(raw, os.path.join(tmpdir, "tone.wav"), env, limit)
-                if convert:
-                    cosy_root, cosy_python, cosy_model = _cosy_paths()
-                    target = _to_wav(speaker, os.path.join(tmpdir, "vc-target.wav"), env, VC_TARGET_SECONDS)
-                    converted = os.path.join(tmpdir, "tone-converted.wav")
-                    vc_job = {"model_dir": cosy_model, "source": prompt_wav, "target": target,
-                              "output": converted, "seed": int(seed)}
-                    vc_path = os.path.join(tmpdir, "vc-job.json")
-                    with open(vc_path, "w", encoding="utf-8") as f:
-                        json.dump(vc_job, f)
-                    print("[komfy-voxcpm] converting the tone clip into the chosen voice (CosyVoice3)")
-                    _run([cosy_python, VC_RUNNER, vc_path], env, cosy_root, "CosyVoice3 conversion")
-                    if not os.path.isfile(converted):
-                        raise RuntimeError("CosyVoice3 exited without writing the converted clip")
-                    prompt_wav = converted
+            if recording:
+                # The output is the recording itself (as it will be cloned).
+                speech = speaker
+                print(f"[komfy-voxcpm] new voice from a recording, saved as {save_voice_as.strip()!r}")
+            elif converting:
+                raw = os.path.join(tmpdir, "source-raw.wav")
+                seconds = _write_wav(source_audio, raw)
+                if seconds > VC_SOURCE_MAX_SECONDS:
+                    raise ValueError(f"The clip to convert lasts {seconds:.1f} s: CosyVoice3 converts "
+                                     f"{VC_SOURCE_MAX_SECONDS:.0f} s at most, cut it first")
+                source = _to_wav(raw, os.path.join(tmpdir, "source.wav"), env)
+                print(f"[komfy-voxcpm] convert {seconds:.1f} s voice={who} seed={seed}")
+                speech = _convert(source, speaker, tmpdir, env, seed, "the clip")
+            else:
+                prompt_wav = None
+                if use_clip:
+                    raw = os.path.join(tmpdir, "tone-raw.wav")
+                    seconds = _write_wav(tone_audio, raw)
+                    if transcript and seconds > TONE_MAX_SECONDS:
+                        raise ValueError(f"The tone clip lasts {seconds:.1f} s: keep it under "
+                                         f"{TONE_MAX_SECONDS:.0f} s (a few seconds are enough)")
+                    limit = None if transcript else TONE_AUTO_SECONDS
+                    prompt_wav = _to_wav(raw, os.path.join(tmpdir, "tone.wav"), env, limit)
+                    if convert_tone:
+                        prompt_wav = _convert(prompt_wav, speaker, tmpdir, env, seed, "the tone clip")
 
-            speech = os.path.join(tmpdir, "speech.wav")
-            job = {
-                "checkpoints": checkpoints,
-                "asr": asr,
-                "text": (_style_prefix(emotion, style) if not use_clip else "") + text.strip(),
-                "speaker": speaker,
-                "prompt_wav": prompt_wav,
-                "prompt_text": transcript,
-                "cfg": cfg,
-                "steps": steps,
-                "seed": int(seed),
-                "device": device,
-                "output": speech,
-            }
-            job_path = os.path.join(tmpdir, "job.json")
-            with open(job_path, "w", encoding="utf-8") as f:
-                json.dump(job, f)
+                if designing:
+                    said = f"({description})" + sample_text.strip()
+                else:
+                    said = (_style_prefix(emotion, style) if not use_clip else "") + text.strip()
+                speech = os.path.join(tmpdir, "speech.wav")
+                job = {
+                    "checkpoints": checkpoints,
+                    "asr": asr,
+                    "text": said,
+                    "speaker": speaker,
+                    "prompt_wav": prompt_wav,
+                    "prompt_text": transcript,
+                    "cfg": cfg,
+                    "steps": steps,
+                    "seed": int(seed),
+                    "device": device,
+                    "output": speech,
+                }
+                job_path = os.path.join(tmpdir, "job.json")
+                with open(job_path, "w", encoding="utf-8") as f:
+                    json.dump(job, f)
 
-            tone = (f"clip ({'converted' if convert else 'as is'})" if use_clip
-                    else f"emotion={emotion}" + (f" style={style.strip()!r}" if style.strip() else ""))
-            print(f"[komfy-voxcpm] voice={'upload' if voice_audio is not None else voice} {tone} "
-                  f"cfg={cfg:g} steps={steps} seed={seed} device={device}")
-            _run([python, RUNNER, job_path], env, root, "VoxCPM2")
-            if not os.path.isfile(speech):
-                raise RuntimeError("VoxCPM2 exited without writing the speech")
+                tone = ("design" if designing
+                        else f"clip ({'converted' if convert_tone else 'as is'})" if use_clip
+                        else f"emotion={emotion}" + (f" style={style.strip()!r}" if style.strip() else ""))
+                print(f"[komfy-voxcpm] voice={who} {tone} "
+                      f"cfg={cfg:g} steps={steps} seed={seed} device={device}")
+                _run([python, RUNNER, job_path], env, root, "VoxCPM2")
+                if not os.path.isfile(speech):
+                    raise RuntimeError("VoxCPM2 exited without writing the speech")
 
             _render_clip(speech, out_path, komfy_graph, tmpdir, env)
             if save_path and not os.path.isfile(save_path):

@@ -592,15 +592,20 @@ exports[`text2prompt patches every field onto its node 1`] = `
 
 exports[`voxcpm-voice patches every field onto its node 1`] = `
 {
+  "- 2": "LoadAudio",
   "- 3": "LoadAudio",
+  "- 4": "LoadAudio",
   "1.cfg": 3,
+  "1.design": "design from the test",
+  "1.sample_text": "sampleText from the test",
   "1.save_voice_as": "saveAs from the test",
   "1.seed": 123456789,
+  "1.source_audio": "<removed>",
   "1.steps": 11,
   "1.style": "style from the test",
   "1.text": "prompt from the test",
   "1.tone_audio": "<removed>",
   "1.tone_text": "toneText from the test",
-  "2.audio": "sample.wav",
+  "1.voice_audio": "<removed>",
 }
 `;

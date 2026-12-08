@@ -9,7 +9,13 @@ import { isNodeLoras, legacyLoras, parseLoraList, patchNodeLoras, readNodeLoras 
 import { memoryWarnings } from '../preflight';
 import { promptTargets } from '../promptTargets';
 import { withRandomSeeds } from '../requeue';
-import { NO_VOICE, VOXCPM_CLIP_MODE, VOXCPM_SAME_VOICE } from '../voxcpm-voice';
+import {
+  NO_VOICE,
+  VOXCPM_CLIP_MODE,
+  VOXCPM_CREATE_RECORDING,
+  VOXCPM_SAME_VOICE,
+  VOXCPM_TASK,
+} from '../voxcpm-voice';
 import type { PromptGraph } from '../../api/types';
 import type { GalleryImage } from '../../hooks/useGallery';
 import type { LorasField, NodeLorasField } from '../types';
@@ -169,21 +175,53 @@ describe('nextStepTargets', () => {
     expect(nextStepTargets(image({}), null).map((t) => t.manifestId)).toEqual(['ltx25-i2v', 'ltx25-a2v', 'ltx25-flf']);
   });
 
-  it('sends a generated voice to the talking video and back as a tone clip', () => {
+  it('sends a generated voice to the talking video, back as a tone clip, and to a conversion', () => {
     const recipe: PromptGraph = { '1': { class_type: 'KomfyVoxCPM', inputs: { voice: 'Ana', text: ' Hello ' } } };
-    const [talk, tone] = nextStepTargets(image({ isVideo: true, filename: 'v.mp4' }), recipe);
+    const targets = nextStepTargets(image({ isVideo: true, filename: 'v.mp4' }), recipe);
+    expect(targets.map((t) => t.label)).toEqual(['viewer.useVoice', 'viewer.useTone', 'viewer.useChangeVoice']);
+    const [talk, tone, change] = targets;
     expect(talk.values).toEqual({ voice: 'komfy/v.mp4 [output]' });
     expect(tone.values).toEqual({
+      task: VOXCPM_TASK.say,
       mode: VOXCPM_CLIP_MODE,
       tone: 'komfy/v.mp4 [output]',
       toneFrom: VOXCPM_SAME_VOICE,
       voice: 'Ana',
       toneText: 'Hello',
     });
+    expect(change.values).toEqual({ task: VOXCPM_TASK.convert, source: 'komfy/v.mp4 [output]' });
     const noVoice = nextStepTargets(image({ isVideo: true }), {
       '1': { class_type: 'KomfyVoxCPM', inputs: { voice: NO_VOICE, text: '' } },
     });
     expect(noVoice[1].values.voice).toBeUndefined();
+  });
+
+  it('keeps neither a hidden line nor a voice the take did not use as its tone clip', () => {
+    const converted = nextStepTargets(image({ isVideo: true }), {
+      '1': { class_type: 'KomfyVoxCPM', inputs: { task: 'convert', voice: 'Ana', text: 'stale line' } },
+    });
+    expect(converted[1].values).toMatchObject({ voice: 'Ana' });
+    expect(converted[1].values.toneText).toBeUndefined();
+    const fromSample = nextStepTargets(image({ isVideo: true }), {
+      '1': { class_type: 'KomfyVoxCPM', inputs: { voice: 'Ana', text: 'Hi', voice_audio: ['2', 0] } },
+    });
+    expect(fromSample[1].values.voice).toBeUndefined();
+  });
+
+  it('sends a designed voice back as a recording to keep', () => {
+    const designed = nextStepTargets(image({ isVideo: true, filename: 'd.mp4' }), {
+      '1': { class_type: 'KomfyVoxCPM', inputs: { task: 'create', create_from: 'description' } },
+    });
+    expect(designed.map((t) => t.label)).toEqual(['viewer.useKeepVoice', 'viewer.useVoice']);
+    expect(designed[0].values).toEqual({
+      task: VOXCPM_TASK.create,
+      createFrom: VOXCPM_CREATE_RECORDING,
+      sample: 'komfy/d.mp4 [output]',
+    });
+    const recorded = nextStepTargets(image({ isVideo: true }), {
+      '1': { class_type: 'KomfyVoxCPM', inputs: { task: 'create', create_from: 'recording' } },
+    });
+    expect(recorded.map((t) => t.label)).toEqual(['viewer.useVoice']);
   });
 
   it('carries prompt, LoRA and seed of an LTX clip to the upscales', () => {

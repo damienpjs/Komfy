@@ -1,10 +1,25 @@
 # komfy-voxcpm
 
-A ComfyUI custom node that says a line in a **cloned voice** with
-[VoxCPM2](https://huggingface.co/openbmb/VoxCPM2) (Apache 2.0), in 30
-languages, French and English included, detected from the text. It backs the
-Komfy **Generate a voice** entry. The tone comes from an **emotion** or from
-a **tone clip**:
+A ComfyUI custom node for **cloned voices** with
+[VoxCPM2](https://huggingface.co/openbmb/VoxCPM2) (Apache 2.0) and
+[CosyVoice3](https://github.com/FunAudioLLM/CosyVoice). It backs the Komfy
+**Generate a voice** entry, in three tasks (`task`):
+
+- **say** (the default, and what graphs made before `task` existed run): a
+  line in a saved voice, in 30 languages, French and English included,
+  detected from the text, with an emotion or a tone clip (below);
+- **convert**: the speech of a clip (`source_audio`, an audio file or the
+  sound of a video, 30 s at most) said again in the chosen voice by
+  CosyVoice3's voice conversion: same words, rhythm and intonation, no text
+  to type, no VoxCPM2 pass;
+- **create**: a new voice sample. From a **description** (`design`, e.g. "a
+  deep, slow male voice, slightly hoarse"), VoxCPM2 invents a voice and says
+  `sample_text` in it, with no reference audio; each seed gives another
+  voice and the take is not saved (the app's "Use in → Keep this voice"
+  sends a keeper back as a recording). From a **recording** (`voice_audio`),
+  the sample is saved as `models/voices/<save_voice_as>.wav`.
+
+In the say task the tone comes from an **emotion** or from a **tone clip**:
 
 - **Emotion**: the node writes a short English instruction before the text
   (`(sarcastic, mocking, exasperated)`), which VoxCPM2 reads as a direction
@@ -20,7 +35,7 @@ a **tone clip**:
 The clip comes back as an mp4 (the waveform lit as it plays, AAC audio, the
 API graph in the `prompt` tag), so it goes through the gallery, remix and
 "Use in" like any clip: into the talking video as its voice, or back into
-this node as the tone clip of the next line.
+this node as the tone clip of the next line or as the clip to convert.
 
 ## How it runs
 
@@ -87,9 +102,14 @@ transcript or `same_voice` avoids them.
 | `steps` | Diffusion steps, 4 to 30, default 10. 20 took about 40 % longer with no measured gain |
 | `seed` | Seeds random, NumPy and PyTorch. The same seed gives the same take |
 | `filename_prefix` | Default `komfy/voice` (the app sets its own) |
-| `voice_audio` (optional) | A new voice sample (AUDIO), used instead of `voice` |
-| `save_voice_as` (optional) | With a new sample: also save it as `models/voices/<name>.wav`. A name taken by another sample is refused; the same sample saved again (a remix) is accepted |
+| `voice_audio` (optional) | The recording of the create task (AUDIO). In say and convert, a one-off sample used instead of `voice` (the app no longer sends one there) |
+| `save_voice_as` (optional) | With `voice_audio`: also save it as `models/voices/<name>.wav`, required in the create task. A name taken by another sample is refused; the same sample saved again (a remix) is accepted |
 | `tone_audio` (optional) | The tone clip (AUDIO), read in `clip` mode |
+| `task` (optional) | `say` (default), `convert` or `create` |
+| `source_audio` (optional) | The clip to convert (AUDIO), 30 s at most: CosyVoice3 reads no more |
+| `create_from` (optional) | `description` (default, uses `design` + `sample_text`) or `recording` (uses `voice_audio`) |
+| `design` (optional) | The voice to invent, free words; parentheses are stripped |
+| `sample_text` (optional) | What the designed voice says: 15 to 25 s of speech makes a sample that clones well |
 
 Bench notes (2026-11-25, two French voices, rated by ear): as emotions,
 sarcastic and happy came out best, sad and whispered weak; with a tone clip

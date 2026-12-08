@@ -2,8 +2,9 @@
 
 Started by the KomfyVoxCPM node (__init__.py) with the CosyVoice checkout as
 working directory: `<cosyvoice>/.venv/<bin|Scripts>/python vc_runner.py
-job.json`. Says the tone clip (`source`) again in the timbre of the voice
-sample (`target`), keeping its words, rhythm and intonation, then exits.
+job.json`. Says a clip (`source`: a tone clip, or the clip of the convert
+task) again in the timbre of the voice sample (`target`), keeping its words,
+rhythm and intonation, then exits.
 
 Why: VoxCPM2 continues a tone clip in the clip's own voice, whatever the
 voice sample says (measured 2026-11-25: 0.59 similarity to the chosen voice
@@ -61,13 +62,13 @@ def main():
 
     progress(5, "loading CosyVoice3")
     model = AutoModel(model_dir=job["model_dir"])
-    progress(40, "converting the tone clip")
+    progress(40, "converting the clip")
     chunks = [out["tts_speech"] for out in model.inference_vc(job["source"], job["target"], stream=False)]
     if not chunks:
         fail("CosyVoice3 returned no audio")
     wav = torch.cat(chunks, dim=1).squeeze(0).cpu().numpy()
     sf.write(job["output"], wav, model.sample_rate, subtype="PCM_16")
-    print(f"converted tone clip: {len(wav) / model.sample_rate:.2f} s", flush=True)
+    print(f"converted clip: {len(wav) / model.sample_rate:.2f} s", flush=True)
     progress(100, "converted")
 
 
