@@ -55,6 +55,21 @@ describe('createSupervisor', () => {
     expect(await createSupervisor(BASE, 't').stop().catch((e) => e.message)).toBe('HTTP 401');
   });
 
+  it('reads why the supervisor refused to start', async () => {
+    mockFetch({
+      status: 503,
+      body: { error: 'data folders point to nothing', reason: 'data-missing', missing: ['/Volumes/ComfyUI/input', 7] },
+    });
+    expect(await createSupervisor(BASE, 't').restart().catch((e) => e)).toMatchObject({
+      status: 503,
+      reason: 'data-missing',
+      missing: ['/Volumes/ComfyUI/input'],
+      message: 'data folders point to nothing',
+    });
+    mockFetch({ status: 500, body: { error: 'boom', reason: 'other', missing: ['/x'] } });
+    expect(await createSupervisor(BASE, 't').start().catch((e) => e)).toMatchObject({ reason: undefined, missing: [] });
+  });
+
   it('tells an unreachable supervisor from a timeout', async () => {
     mockFetch({ error: new TypeError('Network request failed') });
     expect(await createSupervisor(BASE, 't').health().catch((e) => e)).toMatchObject({ kind: 'network', message: 'Network request failed' });

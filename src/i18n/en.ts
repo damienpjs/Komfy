@@ -1236,6 +1236,8 @@ export default {
     startFailed: 'Could not start ComfyUI',
     stopFailed: 'Could not stop ComfyUI',
     alreadyRunning: 'ComfyUI is already running.',
+    dataMissing:
+      'ComfyUI’s data folders point to a disk that is not mounted. Mount it, then try again.\n\n{{paths}}',
     frozen: 'ComfyUI is frozen',
     frozenHint: 'It holds its port but has not answered for 20 s. Only a forced restart frees it.',
     forceRestart: 'Force restart',
