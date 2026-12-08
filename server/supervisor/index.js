@@ -14,10 +14,15 @@
  * server→client text direction (the simple one) — see wsSend/wsAccept below.
  *
  * HTTP surface (JSON):
- *   GET  /health        → { supervisor, comfy: "up"|"down"|"starting", pid, since }   (no auth: up/down is harmless)
+ *   GET  /health        → { supervisor, comfy: "up"|"down"|"starting"|"frozen", pid, since }   (no auth: up/down is harmless)
  *   POST /start         → 202 { starting:true } | 409 { error }                        (auth)
  *   POST /restart       → 202 { starting:true } | 409 { error }                        (auth)
  *   POST /stop          → 200 { stopped:true }  | 409 { error }                        (auth)
+ *
+ * "frozen": something holds the ComfyUI port but has not answered
+ * /system_stats for FROZEN_AFTER_MS (seen with a PyAV decoder deadlock: the
+ * process lives on, every request is reset). /start refuses it (a second
+ * instance would die on the port); /restart and /stop SIGKILL it.
  *
  * /start and /restart take an optional JSON body { "mode": "sdpa" | "split" }:
  * the attention backend passed to scripts/start-comfy.* (it replaces the one
@@ -60,6 +65,11 @@ const ATTENTION_MODES = new Set(['sdpa', 'split']);
 const ATTENTION_KEYWORDS = new Set(['sdpa', 'split', 'subquad']);
 const RESTART_STOP_TIMEOUT_MS = 20_000;
 const BODY_MAX_BYTES = 1024;
+/** How long the port may hold without an answer before ComfyUI is "frozen".
+ *  Well above the probe timeout: a busy ComfyUI can be slow to answer. */
+const FROZEN_AFTER_MS = 20_000;
+const WATCHDOG_INTERVAL_MS = 5000;
+const STOP_KILL_AFTER_MS = 8000;
 
 // ── Auth token ─────────────────────────────────────────────────────────────
 const TOKEN = resolveToken();
@@ -111,24 +121,57 @@ function comfyHost() {
   return process.env.KOMFY_COMFY_HOST || LISTEN_ADDR || '127.0.0.1';
 }
 
-/** GET /system_stats with a short timeout → true when ComfyUI answers. */
+/** Errors meaning nothing listens on the ComfyUI address (it is down). */
+const PORT_FREE_ERRORS = new Set(['ECONNREFUSED', 'EHOSTUNREACH', 'EADDRNOTAVAIL', 'ENETUNREACH']);
+
+/**
+ * GET /system_stats with a short timeout:
+ *   'up'           → 200
+ *   'refused'      → nothing listens on the port
+ *   'unresponsive' → the port is held but no proper answer (timeout, reset,
+ *                    non-200): busy for a moment, or frozen if it lasts.
+ */
 function probeComfy() {
   return new Promise((resolve) => {
     const req = http.get(
       { host: comfyHost(), port: COMFY_PORT, path: '/system_stats', timeout: PROBE_TIMEOUT_MS },
       (res) => {
         res.resume(); // drain
-        resolve(res.statusCode === 200);
+        resolve(res.statusCode === 200 ? 'up' : 'unresponsive');
       },
     );
     req.on('timeout', () => req.destroy());
-    req.on('error', () => resolve(false));
+    req.on('error', (e) => resolve(PORT_FREE_ERRORS.has(e.code) ? 'refused' : 'unresponsive'));
   });
 }
 
+/** Start of the current run of unanswered probes on a held port. */
+let unresponsiveSince = null;
+
 async function comfyState() {
-  if (await probeComfy()) return 'up';
-  return starting ? 'starting' : 'down';
+  const probe = await probeComfy();
+  if (probe !== 'unresponsive') unresponsiveSince = null;
+  if (probe === 'up') return 'up';
+  if (starting) return 'starting';
+  if (probe === 'refused') return 'down';
+  unresponsiveSince ??= Date.now();
+  // Within the grace period it is most likely busy: keep calling it up.
+  return Date.now() - unresponsiveSince >= FROZEN_AFTER_MS ? 'frozen' : 'up';
+}
+
+/** Probes on a timer so "frozen" is detected (and pushed to the console)
+ *  even when no app polls /health, without overlapping probes. */
+let lastState = null;
+function watchdog() {
+  comfyState()
+    .then((comfy) => {
+      if (comfy !== lastState) {
+        if (comfy === 'frozen') log(`comfy holds :${COMFY_PORT} but has not answered for ${FROZEN_AFTER_MS / 1000}s → frozen`);
+        if (lastState !== null) broadcast({ type: 'state', comfy, at: Date.now() });
+        lastState = comfy;
+      }
+    })
+    .finally(() => setTimeout(watchdog, WATCHDOG_INTERVAL_MS));
 }
 
 // ── Log tailing (file → ring buffer → WS clients) ───────────────────────────
@@ -178,8 +221,15 @@ function startArgs(mode) {
 }
 
 async function startComfy(mode) {
-  if (await probeComfy()) {
+  const probe = await probeComfy();
+  if (probe === 'up') {
     const err = new Error('ComfyUI already running');
+    err.code = 409;
+    throw err;
+  }
+  if (probe === 'unresponsive') {
+    // A second instance would only die on "port already in use".
+    const err = new Error(`ComfyUI holds port ${COMFY_PORT} but does not answer: restart it instead`);
     err.code = 409;
     throw err;
   }
@@ -222,7 +272,7 @@ function waitUntilUp(timeoutMs) {
   const deadline = Date.now() + timeoutMs;
   const tick = async () => {
     if (!starting) return;
-    if (await probeComfy()) {
+    if ((await probeComfy()) === 'up') {
       starting = false;
       broadcast({ type: 'state', comfy: 'up', at: Date.now() });
       return;
@@ -236,13 +286,31 @@ function waitUntilUp(timeoutMs) {
   setTimeout(tick, 1500);
 }
 
+/** True while `pid` exists (signal 0 only checks). */
+function alive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Stops ComfyUI: SIGTERM, then SIGKILL after STOP_KILL_AFTER_MS. A frozen
+ * ComfyUI gets SIGKILL at once: it cannot run any cleanup anyway.
+ */
 async function stopComfy() {
+  const frozen = (await comfyState()) === 'frozen';
+  const first = frozen ? 'SIGKILL' : 'SIGTERM';
+  if (frozen) log('stopping a frozen comfy with SIGKILL');
+
   if (child && child.pid) {
     try {
-      process.kill(-child.pid, 'SIGTERM'); // negative pid = the whole group
+      process.kill(-child.pid, first); // negative pid = the whole group
     } catch {
       try {
-        child.kill('SIGTERM');
+        child.kill(first);
       } catch {
         /* already gone */
       }
@@ -256,21 +324,36 @@ async function stopComfy() {
           /* gone */
         }
       }
-    }, 8000);
-    return;
+    }, STOP_KILL_AFTER_MS);
+    // The tracked group may not own the port (a hand-started ComfyUI next to
+    // it): fall through so a frozen port holder is killed too.
+    if (!frozen) return;
   }
-  // Not tracked (ComfyUI was started by hand). Best-effort kill by port.
+  // Not tracked (ComfyUI was started by hand), or frozen. Kill by port.
   const pid = pidOnComfyPort();
   if (pid) {
     try {
-      process.kill(pid, 'SIGTERM');
-      return;
+      process.kill(pid, first);
     } catch (e) {
+      if (e.code === 'ESRCH') return; // died with the tracked group
       const err = new Error(`could not stop PID ${pid}: ${e.message}`);
       err.code = 500;
       throw err;
     }
+    if (first === 'SIGTERM') {
+      setTimeout(() => {
+        if (alive(pid)) {
+          try {
+            process.kill(pid, 'SIGKILL');
+          } catch {
+            /* gone */
+          }
+        }
+      }, STOP_KILL_AFTER_MS);
+    }
+    return;
   }
+  if (child) return; // tracked group signalled, nothing else on the port
   const err = new Error('ComfyUI is not running, or was started outside the supervisor and its PID could not be found');
   err.code = 409;
   throw err;
@@ -287,10 +370,11 @@ async function restartComfy(mode) {
     err.code = 409;
     throw err;
   }
-  if (child || (await probeComfy())) {
+  // Anything but a free port (up, busy or frozen) has to be stopped first.
+  if (child || (await probeComfy()) !== 'refused') {
     await stopComfy();
     const deadline = Date.now() + RESTART_STOP_TIMEOUT_MS;
-    while (child || (await probeComfy())) {
+    while (child || (await probeComfy()) !== 'refused') {
       if (Date.now() > deadline) {
         const err = new Error('ComfyUI did not stop in time');
         err.code = 409;
@@ -527,6 +611,7 @@ function listen() {
     log(`listening on http://${LISTEN_ADDR}:${PORT} (comfy on :${COMFY_PORT})`);
     log(`log file: ${LOG_FILE}`);
     setInterval(pollLog, 400);
+    watchdog();
   });
 }
 

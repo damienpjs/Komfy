@@ -2,7 +2,8 @@
  * Settings, top of the screen: remote ComfyUI power through the supervisor,
  * on the banner surface (same in both themes). Status and its hint, the
  * console, the attention mode used for the next start, then the actions for
- * the current state: Turn on, or Restart and Turn off. The supervisor
+ * the current state: Turn on, Restart and Turn off, or Force restart when
+ * ComfyUI is frozen (holds its port, answers nothing). The supervisor
  * address and token live in the Connection group (SupervisorPairing).
  */
 
@@ -23,6 +24,7 @@ const DOT: Record<PowerState, string> = {
   on: signature.success,
   off: signature.warningText,
   starting: signature.accent,
+  frozen: signature.dangerText,
   unreachable: signature.dangerText,
   loading: signature.textMuted,
   unconfigured: signature.textMuted,
@@ -39,6 +41,7 @@ export function ServerPowerCard({ pendingCount = 0 }: { pendingCount?: number })
     on: t('supervisor.on'),
     off: t('supervisor.off'),
     starting: t('supervisor.starting'),
+    frozen: t('supervisor.frozen'),
     unreachable: t('supervisor.unreachable'),
     loading: t('supervisor.checking'),
     unconfigured: t('supervisor.title'),
@@ -48,9 +51,11 @@ export function ServerPowerCard({ pendingCount = 0 }: { pendingCount?: number })
   let hint = '';
   if (state === 'unconfigured') hint = t('supervisor.notConfigured');
   else if (state === 'unreachable') hint = t('supervisor.unreachableHint');
-  else if ((state === 'off' || state === 'on') && !hasToken) hint = t('supervisor.needsToken');
+  else if ((state === 'off' || state === 'on' || state === 'frozen') && !hasToken)
+    hint = t('supervisor.needsToken');
   else if (state === 'off') hint = t('supervisor.offHint');
   else if (state === 'on') hint = t('supervisor.onHint');
+  else if (state === 'frozen') hint = t('supervisor.frozenHint');
 
   const run = async (action: () => Promise<void>, failTitle: string) => {
     setBusy(true);
@@ -86,6 +91,17 @@ export function ServerPowerCard({ pendingCount = 0 }: { pendingCount?: number })
     ]);
   };
 
+  const onForceRestart = () => {
+    Alert.alert(t('supervisor.forceRestartTitle'), t('supervisor.forceRestartBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('supervisor.forceRestart'),
+        style: 'destructive',
+        onPress: () => run(() => restart(), t('queue.restartFailed')),
+      },
+    ]);
+  };
+
   const onTurnOff = () => {
     Alert.alert(t('supervisor.turnOffTitle'), t('supervisor.turnOffBody'), [
       { text: t('common.cancel'), style: 'cancel' },
@@ -98,7 +114,8 @@ export function ServerPowerCard({ pendingCount = 0 }: { pendingCount?: number })
   };
 
   const canControl = hasToken && !busy;
-  const showMode = hasToken && (state === 'on' || state === 'off' || state === 'starting');
+  const showMode =
+    hasToken && (state === 'on' || state === 'off' || state === 'starting' || state === 'frozen');
 
   return (
     <ThemeOverride name="dark">
@@ -145,6 +162,25 @@ export function ServerPowerCard({ pendingCount = 0 }: { pendingCount?: number })
               <Path d="M12 3v8M6.5 7a7.5 7.5 0 1 0 11 0" stroke={signature.bg} strokeWidth={2.2} fill="none" strokeLinecap="round" />
             </Svg>
             <Text style={styles.turnOnText}>{t('supervisor.turnOn')}</Text>
+          </Pressable>
+        )}
+
+        {state === 'frozen' && (
+          <Pressable
+            accessibilityRole="button"
+            disabled={!canControl}
+            onPress={onForceRestart}
+            style={({ pressed }) => [
+              styles.btn,
+              styles.turnOn,
+              !canControl && styles.disabled,
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <Svg width={18} height={18} viewBox="0 0 24 24">
+              <Path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6" stroke={signature.bg} strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            </Svg>
+            <Text style={styles.turnOnText}>{t('supervisor.forceRestart')}</Text>
           </Pressable>
         )}
 

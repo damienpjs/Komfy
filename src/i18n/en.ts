@@ -1186,6 +1186,7 @@ export default {
     resOk: 'OK',
     resOff: 'stopped',
     resStarting: 'starting',
+    resFrozen: 'frozen',
     resUntested: 'not tested',
     tunnelTitle: 'Packets don\'t reach the machine',
     tunnelBody: 'A timeout on both ports is not a stopped service. The usual cause: the Tailscale tunnel of this phone is stuck, even while shown connected.',
@@ -1196,6 +1197,10 @@ export default {
     comfyOffTitle: 'The machine answers, ComfyUI is off',
     comfyOffBody: 'Turn it on from here, or start it on the machine.',
     comfyOffNoToken: 'Pair the supervisor in Settings to turn it on from here.',
+    comfyFrozenTitle: 'The machine answers, ComfyUI is frozen',
+    comfyFrozenBody:
+      'ComfyUI holds its port but answers nothing, often a deadlock while reading a video. Force a restart from here.',
+    comfyFrozenNoToken: 'Pair the supervisor in Settings to restart it from here.',
     refusedTitle: 'Nothing listens on port {{port}}',
     refusedBody: 'The address answers but ComfyUI does not: it is stopped, or listens on another address or port. Check the URL in Settings.',
     httpTitle: 'ComfyUI answers with an error',
@@ -1231,6 +1236,12 @@ export default {
     startFailed: 'Could not start ComfyUI',
     stopFailed: 'Could not stop ComfyUI',
     alreadyRunning: 'ComfyUI is already running.',
+    frozen: 'ComfyUI is frozen',
+    frozenHint: 'It holds its port but has not answered for 20 s. Only a forced restart frees it.',
+    forceRestart: 'Force restart',
+    forceRestartTitle: 'Force a restart?',
+    forceRestartBody:
+      'ComfyUI is killed, then starts again with the attention mode above. The running job and the queue are lost.',
     needsToken: 'Add the supervisor token to control the server.',
     notConfigured:
       'Set the supervisor URL and token (or scan the pairing QR) to enable remote power.',

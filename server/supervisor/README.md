@@ -9,13 +9,21 @@ to answer **when ComfyUI is not running**, so it cannot live inside ComfyUI's
 process. It is started at boot by the OS service manager and listens on the
 **Tailscale IP only**, same network doctrine as ComfyUI (README §Security).
 
-## Three states the app shows
+## Four states the app shows
 
 | Supervisor reachable? | ComfyUI (`/system_stats`)? | App shows |
 |---|---|---|
 | no                    | —              | **Server unreachable** (machine off / network) |
 | yes                   | down           | **ComfyUI off** → *Turn on* |
-| yes                   | up             | running → *Turn off* |
+| yes                   | up             | running → *Restart*, *Turn off* |
+| yes                   | frozen         | **ComfyUI frozen** → *Force restart* |
+
+*Frozen* means a process holds the ComfyUI port but has not answered
+`/system_stats` for 20 s (timeouts or reset connections). Shorter silences
+still count as up: a busy ComfyUI can be slow to answer. A watchdog probes
+every 5 s, so the state is known even when no app polls. The case that
+prompted it is a PyAV decoder deadlock: the process lives on with 0 % CPU and
+never recovers (see [`server/komfy-pyav-quiet`](../komfy-pyav-quiet)).
 
 ## Run it (foreground, for dev/test)
 
@@ -67,8 +75,8 @@ turn ComfyUI off and on from the app afterwards.
 
 | Method | Path | Auth | Result |
 |---|---|---|---|
-| GET  | `/health`      | no  | `{ supervisor, comfy: "up"\|"down"\|"starting", pid, since }` |
-| POST | `/start`       | yes | `202 { starting:true }` · `409` if ComfyUI already runs |
+| GET  | `/health`      | no  | `{ supervisor, comfy: "up"\|"down"\|"starting"\|"frozen", pid, since }` |
+| POST | `/start`       | yes | `202 { starting:true }` · `409` if ComfyUI already runs or holds its port without answering |
 | POST | `/restart`     | yes | `202 { starting:true }` · `409` if it does not stop within 20 s |
 | POST | `/stop`        | yes | `200 { stopped:true }` · `409` if nothing to stop |
 | GET  | `/ws?token=…`  | yes | WebSocket: replays recent log lines, then tails live |
@@ -82,6 +90,10 @@ until its port stops answering, then starts it: chaining `/stop` and `/start`
 from a client would hit the anti-double-launch `409`, since `/stop` returns
 before the process has exited. A restart drops ComfyUI's in-memory queue.
 
+`/stop` (and the stop half of `/restart`) sends SIGTERM, then SIGKILL after
+8 s, whether or not the supervisor launched ComfyUI. A frozen ComfyUI gets
+SIGKILL at once: it cannot run any cleanup anyway.
+
 Auth = a shared token via `Authorization: Bearer <token>` (HTTP) or `?token=`
 (WebSocket). `/health` is open on purpose: up/down is harmless and lets the app
 distinguish *unreachable* from *reachable* even before a token is configured;
@@ -91,7 +103,7 @@ WebSocket messages:
 
 ```jsonc
 { "type": "log",   "line": "…", "at": 1785… }          // one console line
-{ "type": "state", "comfy": "starting"|"up"|"down" }   // lifecycle change
+{ "type": "state", "comfy": "starting"|"up"|"down"|"frozen" }   // lifecycle change
 ```
 
 ## How on/off works
