@@ -71,6 +71,8 @@ const graph: PromptGraph = {
       mask_scale: 1,
       feather: 2,
       min_similarity: 0.3,
+      assignment: 'threshold',
+      margin: 0.08,
       save_masks: 0,
       filename_prefix: 'komfy/ltx25-cast-upscale',
     },

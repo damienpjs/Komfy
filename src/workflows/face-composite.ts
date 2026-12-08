@@ -52,6 +52,8 @@ const graph: PromptGraph = {
       mask_scale: 1,
       feather: 2,
       min_similarity: 0.3,
+      assignment: 'threshold',
+      margin: 0.08,
       save_masks: 0,
       filename_prefix: 'komfy/face-composite',
     },
@@ -59,13 +61,54 @@ const graph: PromptGraph = {
   },
 };
 
+/** Option index of the closest-match assignment (cf. the `assignment` select). */
+export const ASSIGN_CLOSEST = 1;
+
 /**
- * Mask settings of a KomfyFaceComposite node, advanced: the defaults are
- * the ones validated on the selfie duo (no visible seam).
+ * Settings of a KomfyFaceComposite node, advanced. Assignment: a face goes
+ * to a character above the similarity threshold; in closest mode, also
+ * under it when it resembles that character more than the others by the
+ * margin (for reference photos that recognize faces only weakly). Mask: the
+ * defaults are the ones validated on the selfie duo (no visible seam).
  */
 export function compositeFields(nodeId: string): WorkflowField[] {
   const target = (input: string) => ({ nodeId, input });
   return [
+    {
+      kind: 'select',
+      key: 'assignment',
+      label: 'wf.faceComposite.assignment',
+      hint: 'wf.faceComposite.assignmentHint',
+      advanced: true,
+      defaultIndex: 0,
+      options: [
+        { label: 'wf.faceComposite.assignThreshold', patches: [{ target: target('assignment'), value: 'threshold' }] },
+        { label: 'wf.faceComposite.assignClosest', patches: [{ target: target('assignment'), value: 'closest' }] },
+      ],
+    },
+    {
+      kind: 'number',
+      key: 'minSimilarity',
+      label: 'wf.faceComposite.minSimilarity',
+      hint: 'wf.faceComposite.minSimilarityHint',
+      target: target('min_similarity'),
+      default: 0.3,
+      min: 0,
+      max: 1,
+      advanced: true,
+    },
+    {
+      kind: 'number',
+      key: 'margin',
+      label: 'wf.faceComposite.margin',
+      hint: 'wf.faceComposite.marginHint',
+      target: target('margin'),
+      default: 0.08,
+      min: 0,
+      max: 1,
+      advanced: true,
+      showWhen: { key: 'assignment', equals: ASSIGN_CLOSEST },
+    },
     {
       kind: 'number',
       key: 'maskScale',

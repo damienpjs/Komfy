@@ -16,7 +16,9 @@ Pipeline, measured on 2026-11-28 (selfie duo, 1024x1536, 113 frames):
    per frame by recognition against its reference photo (Hungarian
    assignment), on scores averaged along the track over a few frames: one
    bad frame does not swap two faces, and recognition, not the track,
-   decides after a crossing.
+   decides after a crossing. Under the similarity threshold a face stays as
+   in clip 1, unless the "closest" mode is on: then it still goes to the
+   character it resembles clearly more than the others (cf. assign).
 3. Short gaps (a profile, a hand over the face) are interpolated, longer
    ones get no mask (clip 1 shows through), and boxes are smoothed.
 4. Masks are feathered ellipses on each face box (1.15 x 1.2, raised by 8 %
@@ -47,6 +49,15 @@ SCORE_WINDOW = 4
 BOX_WINDOW = 2
 # Missing frames interpolated between two known boxes (or held at an end).
 MAX_GAP = 12
+# How a face is given to a character (cf. assign): only above the
+# similarity threshold, or also below it when the face is clearly closer to
+# one character than to the others.
+ASSIGN_THRESHOLD = "threshold"
+ASSIGN_CLOSEST = "closest"
+ASSIGN_MODES = [ASSIGN_THRESHOLD, ASSIGN_CLOSEST]
+# Closest mode: the lead a face needs over its second most similar character.
+# A guess, to be measured on a real take whose faces stay under the threshold.
+DEFAULT_MARGIN = 0.08
 # Mask preview colours (BGR), one per character.
 PREVIEW_COLORS = [(255, 200, 0), (200, 0, 255), (0, 220, 255)]
 PREVIEW_ALPHA = 0.45
@@ -151,36 +162,62 @@ def link_tracks(frames):
             alive[f.track] = (f.box, t)
 
 
-def assign(frames, n_chars, min_similarity):
+def lead(scores, c):
+    """How much more a face resembles character `c` than any other character
+    (its score for `c` minus its best score for another one)."""
+    others = np.delete(scores, c)
+    return float(scores[c] - others.max()) if others.size else float(scores[c])
+
+
+def assign(frames, n_chars, min_similarity, mode=ASSIGN_THRESHOLD, margin=DEFAULT_MARGIN):
     """Per character, per frame: the box of its face, or None.
 
     Scores are first averaged along each track (+/- SCORE_WINDOW frames),
     then each frame's faces and characters are paired by the Hungarian
-    method; a pair under `min_similarity` is left out."""
+    method. A pair at or above `min_similarity` is kept. Under it:
+
+    - "threshold" mode leaves the pair out (clip 1 shows through);
+    - "closest" mode keeps it when the face is clearly closer to that
+      character than to any other: by at least `margin`, either on those
+      averaged scores or on the scores averaged over the whole track (a face
+      recognized front on keeps its character in profile). A stranger looks
+      about as unlike every reference, so it does not get the lead.
+
+    Returns (boxes, similarities of the kept pairs, number of pairs kept by
+    lead under the threshold), each indexed by character."""
     by_track = {}
     for t, faces in enumerate(frames):
         for f in faces:
             by_track.setdefault(f.track, []).append((t, f))
     smoothed = {}
-    for items in by_track.values():
+    whole = {}
+    for track, items in by_track.items():
         times = np.array([t for t, _ in items])
         scores = np.array([f.scores for _, f in items])
+        whole[track] = scores.mean(axis=0)
         for t, f in items:
             near = np.abs(times - t) <= SCORE_WINDOW
             smoothed[id(f)] = scores[near].mean(axis=0)
 
     boxes = [[None] * len(frames) for _ in range(n_chars)]
     sims = [[] for _ in range(n_chars)]
+    by_lead = [0] * n_chars
     for t, faces in enumerate(frames):
         if not faces:
             continue
         score = np.array([smoothed[id(f)] for f in faces])  # faces x chars
         rows, cols = linear_sum_assignment(-score)
         for r, c in zip(rows, cols):
-            if score[r, c] >= min_similarity:
-                boxes[c][t] = faces[r].box.copy()
-                sims[c].append(float(faces[r].scores[c]))
-    return boxes, sims
+            if score[r, c] < min_similarity:
+                if mode != ASSIGN_CLOSEST:
+                    continue
+                ahead = max(lead(score[r], c), lead(whole[faces[r].track], c))
+                if ahead < margin:
+                    continue
+                by_lead[c] += 1
+            boxes[c][t] = faces[r].box.copy()
+            sims[c].append(float(faces[r].scores[c]))
+    return boxes, sims, by_lead
 
 
 def fill_and_smooth(seq):
