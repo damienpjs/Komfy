@@ -92,6 +92,24 @@ describe('validate', () => {
     expect(Object.keys(validate(m, { mode: 1, other: 'x' }))).toEqual(['p', 'q']);
   });
 
+  it('validates a field only when every condition of its list holds', () => {
+    const m = manifest([
+      {
+        kind: 'text',
+        key: 'p',
+        label: '',
+        target,
+        default: '',
+        required: true,
+        showWhen: [{ key: 'task', oneOf: [0, 2] }, { key: 'mode', equals: 1 }],
+      },
+    ]);
+    expect(validate(m, { task: 0, mode: 0 })).toEqual({});
+    expect(validate(m, { task: 1, mode: 1 })).toEqual({});
+    expect(Object.keys(validate(m, { task: 0, mode: 1 }))).toEqual(['p']);
+    expect(Object.keys(validate(m, { task: 2, mode: 1 }))).toEqual(['p']);
+  });
+
   it('checks dimensions', () => {
     const m = manifest([
       { kind: 'dimensions', key: 'd', label: '', widthTarget: target, heightTarget: target, options: [], default: { width: 1024, height: 1024 } },

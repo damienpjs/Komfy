@@ -15,11 +15,14 @@ import { filledValues, SEED } from '../../../test/values';
 import { isFieldShown } from '../types';
 import type { FieldValues, SelectField, WorkflowManifest } from '../types';
 
-/** The form with `key` set, and the toggle that reveals it switched on. */
+/** The form with `key` set, and the toggles that reveal it switched on. */
 function withSelect(manifest: WorkflowManifest, key: string, index: number): FieldValues {
   const values: FieldValues = { ...filledValues(manifest), [key]: index };
-  const cond = manifest.fields.find((f) => f.key === key)?.showWhen;
-  if (cond && 'equals' in cond) values[cond.key] = cond.equals;
+  const when = manifest.fields.find((f) => f.key === key)?.showWhen;
+  for (const cond of when == null ? [] : Array.isArray(when) ? when : [when]) {
+    if ('equals' in cond) values[cond.key] = cond.equals;
+    else if ('oneOf' in cond) values[cond.key] = cond.oneOf[0];
+  }
   return values;
 }
 

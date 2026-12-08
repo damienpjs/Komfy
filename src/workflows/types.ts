@@ -18,6 +18,12 @@ export interface PatchTarget {
   input: string;
 }
 
+/** One visibility condition on another field's value (cf. FieldBase.showWhen). */
+export type ShowCondition =
+  | { key: string; equals: string | number }
+  | { key: string; oneOf: (string | number)[] }
+  | { key: string; filled: true };
+
 interface FieldBase {
   key: string;
   label: string;
@@ -26,12 +32,21 @@ interface FieldBase {
   /**
    * Conditional visibility: the field is shown only while another field's
    * value equals `equals` (e.g. the distilled-LoRA strengths, revealed only
-   * when the `distilled` toggle is On), or, with `filled`, once that field
-   * holds a value (e.g. the second reference photo, offered after the first). Hidden fields are still patched at
-   * launch — a select that hides one typically also removes its target node,
-   * making the value moot (cf. patch.ts passthroughBypass + the number guard).
+   * when the `distilled` toggle is On), is one of `oneOf`, or, with `filled`,
+   * once that field holds a value (e.g. the second reference photo, offered
+   * after the first). A list holds when every condition in it does (e.g. the
+   * voice's tone clip: text mode, and the tone taken from a clip). Hidden
+   * fields are still patched at launch: a select that hides one typically
+   * also removes its target node, making the value moot (cf. patch.ts
+   * passthroughBypass + the number guard).
    */
-  showWhen?: { key: string; equals: string | number } | { key: string; filled: true };
+  showWhen?: ShowCondition | ShowCondition[];
+  /**
+   * i18n key of a heading drawn above the field when it is the first visible
+   * field of its section (the next visible field without the same key closes
+   * it). Purely visual: patching and validation ignore it.
+   */
+  section?: string;
   /**
    * Advanced setting: rendered after the other fields, folded behind an
    * "Advanced settings" toggle (unfolded automatically when one of them
@@ -772,11 +787,14 @@ export type FieldValues = Record<
 
 /** Whether a field is shown (and validated) given the current form values. */
 export function isFieldShown(field: WorkflowField, values: FieldValues): boolean {
-  const cond = field.showWhen;
-  if (!cond) return true;
-  if ('filled' in cond) {
-    const v = values[cond.key];
-    return v != null && v !== '';
-  }
-  return values[cond.key] === cond.equals;
+  const conds = field.showWhen;
+  if (!conds) return true;
+  return (Array.isArray(conds) ? conds : [conds]).every((cond) => holds(cond, values));
+}
+
+function holds(cond: ShowCondition, values: FieldValues): boolean {
+  const v = values[cond.key];
+  if ('filled' in cond) return v != null && v !== '';
+  if ('oneOf' in cond) return (typeof v === 'string' || typeof v === 'number') && cond.oneOf.includes(v);
+  return v === cond.equals;
 }

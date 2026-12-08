@@ -417,6 +417,17 @@ export default function WorkflowLaunchScreen() {
   }
   const showAdvanced =
     advancedOpen || advancedFields.some((f) => !!errors[f.key]);
+  // Section headings: drawn above the first visible field of a run of
+  // visible fields sharing a `section` key (advanced fields have none).
+  const sectionOpeners = new Map<string, string>();
+  {
+    let current: string | undefined;
+    for (const f of orderedFields) {
+      if (f.advanced || !isFieldShown(f, values) || timelineOwner.has(f.key)) continue;
+      if (f.section && f.section !== current) sectionOpeners.set(f.key, f.section);
+      current = f.section;
+    }
+  }
   // Standard / GGUF switches: their exact-file picker lives in the advanced
   // section (only when the form has one).
   const variantFields = manifest.fields.filter(
@@ -720,9 +731,15 @@ export default function WorkflowLaunchScreen() {
           ) {
             return advancedHeader;
           }
+          const section = sectionOpeners.get(field.key);
           return (
           <Fragment key={field.key}>
           {advancedHeader}
+          {section != null && (
+            <Text style={styles.sectionTitle} accessibilityRole="header">
+              {t(section)}
+            </Text>
+          )}
           <View
             style={styles.fieldBlock}
             onLayout={(e) => {
@@ -1258,6 +1275,14 @@ const useStyles = makeStyles((colors) => ({
   },
   fieldBlock: {
     gap: spacing.xs,
+  },
+  sectionTitle: {
+    color: colors.textMuted,
+    fontFamily: typography.mono,
+    fontSize: typography.sizes.xs,
+    letterSpacing: 0.7,
+    marginTop: spacing.sm,
+    textTransform: 'uppercase',
   },
   label: {
     color: colors.text,
