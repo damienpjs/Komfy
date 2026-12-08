@@ -1195,6 +1195,7 @@ export default {
     resOk: 'OK',
     resOff: 'arrêté',
     resStarting: 'démarre',
+    resFrozen: 'figé',
     resUntested: 'non testé',
     tunnelTitle: 'Les paquets n\'atteignent pas la machine',
     tunnelBody: 'Un délai dépassé sur les deux ports, ce n\'est pas un service éteint. Cause la plus fréquente : le tunnel Tailscale de ce téléphone est figé, même affiché connecté.',
@@ -1205,6 +1206,10 @@ export default {
     comfyOffTitle: 'La machine répond, ComfyUI est éteint',
     comfyOffBody: 'L\'allumer d\'ici, ou le lancer sur la machine.',
     comfyOffNoToken: 'Appairer le superviseur dans Réglages pour l\'allumer d\'ici.',
+    comfyFrozenTitle: 'La machine répond, ComfyUI est figé',
+    comfyFrozenBody:
+      'ComfyUI garde son port mais ne répond plus, souvent un blocage pendant la lecture d\'une vidéo. Forcer le redémarrage d\'ici.',
+    comfyFrozenNoToken: 'Appairer le superviseur dans Réglages pour le redémarrer d\'ici.',
     refusedTitle: 'Rien n\'écoute sur le port {{port}}',
     refusedBody: 'L\'adresse répond mais pas ComfyUI : il est arrêté, ou écoute sur une autre adresse ou un autre port. Vérifier l\'URL dans Réglages.',
     httpTitle: 'ComfyUI répond par une erreur',
@@ -1240,6 +1245,12 @@ export default {
     startFailed: 'Impossible de démarrer ComfyUI',
     stopFailed: 'Impossible d’arrêter ComfyUI',
     alreadyRunning: 'ComfyUI tourne déjà.',
+    frozen: 'ComfyUI est figé',
+    frozenHint: 'Il garde son port mais ne répond plus depuis 20 s. Seul un redémarrage forcé le débloque.',
+    forceRestart: 'Forcer le redémarrage',
+    forceRestartTitle: 'Forcer le redémarrage ?',
+    forceRestartBody:
+      'ComfyUI est tué, puis repart avec le mode d’attention choisi au-dessus. Le job en cours et la file d’attente sont perdus.',
     needsToken: 'Ajoutez le token du superviseur pour piloter le serveur.',
     notConfigured:
       'Renseignez l’URL et le token du superviseur (ou scannez le QR d’appairage) pour activer l’allumage distant.',

@@ -161,6 +161,11 @@ nothing below assumes a Mac.
    Details: [server/komfy-listing/README.md](./server/komfy-listing/README.md).
    Without it, the gallery falls back to the current session's history.
 
+   For video inputs, link [`server/komfy-pyav-quiet`](./server/komfy-pyav-quiet)
+   the same way. It has no nodes: it keeps PyAV from relaying FFmpeg logs to
+   Python, which can deadlock ComfyUI while it decodes an HEVC video (a
+   CapCut or iPhone export, for instance).
+
 4. **Remote power** (optional) — turn ComfyUI on/off from the phone and watch
    its console live. Install the supervisor as a boot service, then pair:
 
@@ -486,6 +491,7 @@ komfy/
 ├── server/komfy-ltx-mlx/ # ComfyUI node: LTX 2.5 video through the ltx-2-mlx CLI (Apple Silicon)
 ├── server/komfy-faces/   # ComfyUI node: merges each character's face from its own upscale pass (insightface)
 ├── server/komfy-voxcpm/  # ComfyUI node: voice cloning in 30 languages, emotion or tone clip, with VoxCPM2 (own virtualenv)
+├── server/komfy-pyav-quiet/ # ComfyUI pack, no nodes: keeps PyAV's log relay off (HEVC decoder/GIL deadlock)
 ├── server/tests/         # pytest on the komfy-* packs, ComfyUI stubbed (no GPU)
 ├── test/                 # Jest helpers and fixtures (WS traffic, app–server contract); unit tests sit in src/**/__tests__/
 ├── .github/workflows/    # CI on pull requests to develop

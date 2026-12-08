@@ -9,7 +9,11 @@ import type { FailureKind } from './client';
 
 const DEFAULT_TIMEOUT_MS = 6000;
 
-export type ComfyState = 'up' | 'down' | 'starting';
+/**
+ * 'frozen': ComfyUI holds its port but has not answered for 20 s (a deadlocked
+ * process). Only /restart or /stop clear it; /start answers 409.
+ */
+export type ComfyState = 'up' | 'down' | 'starting' | 'frozen';
 
 export interface SupervisorHealth {
   supervisor: string;

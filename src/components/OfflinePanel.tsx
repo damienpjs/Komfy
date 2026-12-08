@@ -3,7 +3,8 @@
  * (supervisor), ComfyUI and the output folder, each with what the probe got
  * back, then the likely cause and what to do. A timeout on both ports means
  * the packets never reach the machine (on iOS, usually a stuck Tailscale
- * tunnel); a machine that answers with ComfyUI down gets a "Turn on" button.
+ * tunnel); a machine that answers with ComfyUI down gets a "Turn on" button,
+ * and with ComfyUI frozen (port held, no answer) a "Force restart" one.
  * The rest of the app stays usable: prompts are listed as an offline task.
  */
 
@@ -86,7 +87,9 @@ export function OfflinePanel() {
           ? t('diag.resStarting')
           : sup === 'off'
             ? t('diag.resOff')
-            : result(failure?.kind, 8, failure?.status),
+            : sup === 'frozen'
+              ? t('diag.resFrozen')
+              : result(failure?.kind, 8, failure?.status),
       status: 'ko',
     },
     { title: t('diag.output'), sub: t('diag.outputSub'), res: t('diag.resUntested'), status: 'na' },
@@ -94,7 +97,12 @@ export function OfflinePanel() {
 
   // Most specific explanation first.
   let advice: { title: string; body: string; steps?: string[] } | null = null;
-  if (sup === 'off' || sup === 'starting') {
+  if (sup === 'frozen') {
+    advice = {
+      title: t('diag.comfyFrozenTitle'),
+      body: supervisor.hasToken ? t('diag.comfyFrozenBody') : t('diag.comfyFrozenNoToken'),
+    };
+  } else if (sup === 'off' || sup === 'starting') {
     advice = {
       title: t('diag.comfyOffTitle'),
       body: supervisor.hasToken ? t('diag.comfyOffBody') : t('diag.comfyOffNoToken'),
@@ -142,6 +150,36 @@ export function OfflinePanel() {
       setBusy(false);
     }
   };
+
+  const forceRestart = () => {
+    Alert.alert(t('supervisor.forceRestartTitle'), t('supervisor.forceRestartBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('supervisor.forceRestart'),
+        style: 'destructive',
+        onPress: async () => {
+          setBusy(true);
+          try {
+            await supervisor.restart();
+          } catch (e) {
+            Alert.alert(
+              t('queue.restartFailed'),
+              e instanceof SupervisorError && e.status === 404
+                ? t('queue.restartTooOld')
+                : e instanceof Error
+                  ? e.message
+                  : String(e),
+            );
+          } finally {
+            setBusy(false);
+          }
+        },
+      },
+    ]);
+  };
+
+  // A primary action is on screen: Retry steps down to the outline style.
+  const hasAction = (sup === 'off' || sup === 'frozen') && supervisor.hasToken;
 
   const statusIcon = (status: Status) => (
     <Svg width={20} height={20} viewBox="0 0 24 24">
@@ -232,30 +270,41 @@ export function OfflinePanel() {
         </View>
       )}
 
+      {sup === 'frozen' && supervisor.hasToken && (
+        <View style={styles.turnOn}>
+          <AttentionModePicker />
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy}
+            onPress={forceRestart}
+            style={({ pressed }) => [styles.btn, styles.btnStrong, pressed && { opacity: 0.85 }]}
+          >
+            {busy && <ActivityIndicator size="small" color={colors.onStrong} />}
+            <Text style={styles.btnStrongText}>{t('supervisor.forceRestart')}</Text>
+          </Pressable>
+        </View>
+      )}
+
       <Pressable
         accessibilityRole="button"
         onPress={retry}
         style={({ pressed }) => [
           styles.btn,
-          sup === 'off' && supervisor.hasToken ? styles.btnOutline : styles.btnStrong,
+          hasAction ? styles.btnOutline : styles.btnStrong,
           pressed && { opacity: 0.85 },
         ]}
       >
         <Svg width={18} height={18} viewBox="0 0 24 24">
           <Path
             d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"
-            stroke={sup === 'off' && supervisor.hasToken ? colors.text : colors.onStrong}
+            stroke={hasAction ? colors.text : colors.onStrong}
             strokeWidth={2}
             fill="none"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
         </Svg>
-        <Text
-          style={
-            sup === 'off' && supervisor.hasToken ? styles.btnOutlineText : styles.btnStrongText
-          }
-        >
+        <Text style={hasAction ? styles.btnOutlineText : styles.btnStrongText}>
           {t('common.retry')}
         </Text>
       </Pressable>

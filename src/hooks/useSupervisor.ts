@@ -22,6 +22,7 @@ export type PowerState =
   | 'unreachable' // supervisor did not answer (machine off / Tailscale down)
   | 'off' // reachable, ComfyUI down → can turn on
   | 'starting' // ComfyUI booting
+  | 'frozen' // ComfyUI holds its port but no longer answers → force restart
   | 'on'; // ComfyUI up → can turn off
 
 export function useSupervisor() {
@@ -63,7 +64,9 @@ export function useSupervisor() {
         ? 'on'
         : query.data.comfy === 'starting'
           ? 'starting'
-          : 'off';
+          : query.data.comfy === 'frozen'
+            ? 'frozen'
+            : 'off';
   else state = 'loading';
 
   return {
@@ -86,7 +89,10 @@ export function useSupervisor() {
       await client!.start(mode ?? preferredMode);
       query.refetch();
     },
-    /** Stop, wait, start (server side). Drops ComfyUI's queue. */
+    /**
+     * Stop, wait, start (server side). Drops ComfyUI's queue. On a frozen
+     * ComfyUI the supervisor kills it outright (SIGKILL).
+     */
     restart: async (mode?: AttentionMode) => {
       await client!.restart(mode ?? preferredMode);
       query.refetch();
