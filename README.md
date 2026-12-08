@@ -63,12 +63,13 @@ Server side:
     its `buffalo_l` models in ComfyUI's Python (installed with ReActor),
     see step 5 below;
   - Voice (VoxCPM2: a line said in a cloned voice, in French, English and
-    28 other languages, with an emotion or the tone of a clip, then fed to
-    the talking video): the bundled
+    28 other languages, with an emotion or the tone of a clip, a clip said
+    again in another voice, or a new voice designed from a description,
+    then fed to the talking video): the bundled
     [`server/komfy-voxcpm`](./server/komfy-voxcpm) node plus
     [VoxCPM](https://github.com/OpenBMB/VoxCPM) in its own virtualenv, and
     optionally [CosyVoice](https://github.com/FunAudioLLM/CosyVoice) for
-    tone clips from another voice, see step 6 below;
+    converting clips and tone clips from another voice, see step 6 below;
 - **Ollama** running locally (`127.0.0.1:11434`, never exposed on the
   tailnet) with a vision model tagged `gemma4-vision:latest` — only for the
   "→ Prompt" workflows. Any Gemma-class vision model works; alias yours
@@ -228,6 +229,9 @@ nothing below assumes a Mac.
    languages (detected from the text). The tone comes from an emotion
    (eight chips plus free words) or from a tone clip, a few seconds said the
    way the line should sound, which VoxCPM2 continues with the new text.
+   Two more modes: **Convert a clip** says the speech of a clip (30 s at
+   most) again in a saved voice (CosyVoice3), and **Create a voice** saves
+   a recording as a new voice or designs one from a description.
    Install VoxCPM2 in its own virtualenv (about 5 GB with the Whisper model
    that transcribes tone clips), put one or more voice samples in
    `models/voices`, symlink the node and restart ComfyUI:

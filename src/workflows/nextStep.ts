@@ -5,7 +5,9 @@
  * prompt, identity LoRA and seed taken from its recipe (to the duo upscale
  * with its prompt and seed only: one LoRA per character), and a generated
  * voice to the talking video as its voice, or back to the voice workflow as
- * the tone clip of the next line (same voice: no conversion needed).
+ * the tone clip of the next line (same voice: no conversion needed) or as
+ * the clip to convert into another voice. A voice designed from a
+ * description goes back as the recording of a voice to save.
  *
  * The item travels as a loader value, not as a file: an output is passed
  * annotated (`sub/x.mp4 [output]`, cf. utils/annotated), which LoadImage and
@@ -18,7 +20,13 @@ import type { GalleryImage } from '../hooks/useGallery';
 import { inputRef, outputRef } from '../utils/annotated';
 import type { SourceSeeds } from './match';
 import type { FieldValues } from './types';
-import { NO_VOICE, VOXCPM_CLIP_MODE, VOXCPM_SAME_VOICE } from './voxcpm-voice';
+import {
+  NO_VOICE,
+  VOXCPM_CLIP_MODE,
+  VOXCPM_CREATE_RECORDING,
+  VOXCPM_SAME_VOICE,
+  VOXCPM_TASK,
+} from './voxcpm-voice';
 
 export interface UseInTarget {
   manifestId: string;
@@ -52,22 +60,44 @@ export function nextStepTargets(image: GalleryImage, recipe: PromptGraph | null)
     ];
   }
   // A voice clip: LoadAudio reads the mp4's audio track, as the voice of a
-  // talking video or as the tone clip of the next line. The tone clip keeps
-  // the take's own saved voice (none when it came from an uploaded sample),
-  // and its line as the clip's transcript: the node's `text` is exactly what
-  // the take says (the emotion's instruction is added inside the node), so
-  // the server skips the Whisper pass and its misheard numbers.
+  // talking video, as the tone clip of the next line, or as the clip to
+  // convert. The tone clip keeps the take's own saved voice (none when it
+  // came from an uploaded sample), and its line as the clip's transcript:
+  // the node's `text` is exactly what a text-mode take says (the emotion's
+  // instruction is added inside the node), so the server skips the Whisper
+  // pass and its misheard numbers. Other modes leave a stale hidden line in
+  // `text`: Whisper transcribes those.
   const voiceNode = recipe
     ? Object.values(recipe).find((n) => VOICE_NODES.has(n.class_type))
     : undefined;
   if (voiceNode) {
-    const tone: FieldValues = { mode: VOXCPM_CLIP_MODE, tone: ref, toneFrom: VOXCPM_SAME_VOICE };
-    const { voice: savedVoice, text: said } = voiceNode.inputs;
-    if (typeof savedVoice === 'string' && savedVoice !== NO_VOICE) tone.voice = savedVoice;
-    if (typeof said === 'string' && said.trim() !== '') tone.toneText = said.trim();
+    const { voice: savedVoice, text: said, task, create_from: createFrom, voice_audio: sample } =
+      voiceNode.inputs;
+    const talk: UseInTarget = { manifestId: 'ltx25-a2v', label: 'viewer.useVoice', values: { voice: ref } };
+    if (task === 'create') {
+      if (createFrom !== 'description') return [talk];
+      const keep: FieldValues = {
+        task: VOXCPM_TASK.create,
+        createFrom: VOXCPM_CREATE_RECORDING,
+        sample: ref,
+      };
+      return [{ manifestId: 'voxcpm-voice', label: 'viewer.useKeepVoice', values: keep }, talk];
+    }
+    const tone: FieldValues = {
+      task: VOXCPM_TASK.say,
+      mode: VOXCPM_CLIP_MODE,
+      tone: ref,
+      toneFrom: VOXCPM_SAME_VOICE,
+    };
+    if (typeof savedVoice === 'string' && savedVoice !== NO_VOICE && !Array.isArray(sample)) {
+      tone.voice = savedVoice;
+    }
+    if (task !== 'convert' && typeof said === 'string' && said.trim() !== '') tone.toneText = said.trim();
+    const convert: FieldValues = { task: VOXCPM_TASK.convert, source: ref };
     return [
-      { manifestId: 'ltx25-a2v', label: 'viewer.useVoice', values: { voice: ref } },
+      talk,
       { manifestId: 'voxcpm-voice', label: 'viewer.useTone', values: tone },
+      { manifestId: 'voxcpm-voice', label: 'viewer.useChangeVoice', values: convert },
     ];
   }
   const values: FieldValues = { video: ref };

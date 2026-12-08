@@ -1,16 +1,21 @@
 /**
- * VoxCPM 2: a line said in a cloned voice (KomfyVoxCPM, server/komfy-voxcpm),
- * in French, English and 28 other languages, detected from the text. The
- * node runs VoxCPM2 in its own virtualenv and writes an mp4 (the waveform
- * over the speech), so the clip lands in the gallery like any video, and its
- * audio track feeds the talking-video workflow (ltx25-a2v) or comes back here
- * as a tone clip, through "Use in" (cf. nextStep.ts).
+ * VoxCPM 2 voices (KomfyVoxCPM, server/komfy-voxcpm), in three modes (the
+ * `task` select at the top of the form):
  *
- * The voice comes from the server's models/voices folder (a `model` field:
- * the node's own combo) or from a new sample (LoadAudio, dropped when left
- * empty), which can be saved under a name for the next time.
+ *   - say a text: a line said in a saved voice, in French, English and 28
+ *     other languages, detected from the text;
+ *   - convert a clip: the speech of an audio or video clip said again in a
+ *     saved voice, same words, rhythm and intonation (CosyVoice3);
+ *   - create a voice: a new sample for models/voices, either recorded
+ *     (uploaded and saved under a name) or designed by VoxCPM2 from a
+ *     written description. A designed take is a candidate, not saved: "Use
+ *     in → keep this voice" sends it back here as a recording to name.
  *
- * The tone comes from one of two places (the `mode` select):
+ * Every mode writes an mp4 (the waveform over the speech), so the clip lands
+ * in the gallery like any video, and its audio track feeds the talking-video
+ * workflow (ltx25-a2v) or comes back here, through "Use in" (cf. nextStep.ts).
+ *
+ * In text mode the tone comes from one of two places (the `mode` select):
  *   - an emotion, which the node turns into a short instruction VoxCPM2
  *     reads before the text, plus optional free words;
  *   - a tone clip (its own LoadAudio, removed in emotion mode): VoxCPM2
@@ -29,6 +34,7 @@ import type { WorkflowManifest } from './types';
 const TTS = '1';
 const SAMPLE = '2';
 const TONE = '3';
+const SOURCE = '4';
 
 /**
  * Value the server lists for `engine` once VoxCPM2 is installed: checked
@@ -47,6 +53,10 @@ const graph: PromptGraph = {
       engine: ENGINE,
       voice: NO_VOICE,
       text: '',
+      task: 'say',
+      create_from: 'description',
+      design: '',
+      sample_text: '',
       tone_mode: 'emotion',
       emotion: 'neutral',
       style: '',
@@ -59,6 +69,7 @@ const graph: PromptGraph = {
       voice_audio: [SAMPLE, 0],
       save_voice_as: '',
       tone_audio: [TONE, 0],
+      source_audio: [SOURCE, 0],
     },
     _meta: { title: 'VoxCPM2 voice · Komfy' },
   },
@@ -71,6 +82,11 @@ const graph: PromptGraph = {
     class_type: 'LoadAudio',
     inputs: { audio: '' },
     _meta: { title: 'Tone clip' },
+  },
+  [SOURCE]: {
+    class_type: 'LoadAudio',
+    inputs: { audio: '' },
+    _meta: { title: 'Clip to convert' },
   },
 };
 
@@ -88,9 +104,24 @@ const EMOTIONS = [
   'whispered',
 ] as const;
 
+/** Indexes of the `task` select (fields below show on them). */
+const TASK_SAY = 0;
+const TASK_CONVERT = 1;
+const TASK_CREATE = 2;
+
+/** Indexes of the `createFrom` select (create mode). */
+const CREATE_DESCRIPTION = 0;
+const CREATE_RECORDING = 1;
+
 /** Index of the emotion mode in the `mode` select (fields below show on it). */
 const MODE_EMOTION = 0;
 const MODE_CLIP = 1;
+
+/** CosyVoice3 reads at most 30 s of speech to convert (frontend assert). */
+const CONVERT_MAX_SECONDS = 30;
+
+const SAY = { key: 'task', equals: TASK_SAY };
+const CREATE = { key: 'task', equals: TASK_CREATE };
 
 export const voxcpmVoice: WorkflowManifest = {
   id: 'voxcpm-voice',
@@ -101,6 +132,32 @@ export const voxcpmVoice: WorkflowManifest = {
   graph,
   saveNodeId: TTS,
   fields: [
+    // First: each mode removes the loaders it does not read, and the fields
+    // below then skip their missing node.
+    {
+      kind: 'select',
+      key: 'task',
+      label: 'wf.voice.task',
+      hint: 'wf.voice.taskHint',
+      defaultIndex: TASK_SAY,
+      options: [
+        {
+          label: 'wf.voice.taskSay',
+          patches: [{ target: target('task'), value: 'say' }],
+          bypassNodes: [SOURCE, SAMPLE],
+        },
+        {
+          label: 'wf.voice.taskConvert',
+          patches: [{ target: target('task'), value: 'convert' }],
+          bypassNodes: [TONE, SAMPLE],
+        },
+        {
+          label: 'wf.voice.taskCreate',
+          patches: [{ target: target('task'), value: 'create' }],
+          bypassNodes: [TONE, SOURCE],
+        },
+      ],
+    },
     {
       kind: 'text',
       key: 'prompt',
@@ -111,6 +168,18 @@ export const voxcpmVoice: WorkflowManifest = {
       default: '',
       multiline: true,
       required: true,
+      showWhen: SAY,
+    },
+    {
+      kind: 'audio',
+      key: 'source',
+      label: 'wf.voice.source',
+      hint: 'wf.voice.sourceHint',
+      target: { nodeId: SOURCE, input: 'audio' },
+      required: true,
+      omitWhenEmpty: true,
+      maxSeconds: CONVERT_MAX_SECONDS,
+      showWhen: { key: 'task', equals: TASK_CONVERT },
     },
     {
       kind: 'model',
@@ -120,6 +189,51 @@ export const voxcpmVoice: WorkflowManifest = {
       target: target('voice'),
       default: NO_VOICE,
       remember: true,
+      section: 'wf.voice.sectionVoice',
+      showWhen: { key: 'task', oneOf: [TASK_SAY, TASK_CONVERT] },
+    },
+    {
+      kind: 'select',
+      key: 'createFrom',
+      label: 'wf.voice.createFrom',
+      hint: 'wf.voice.createFromHint',
+      defaultIndex: CREATE_DESCRIPTION,
+      showWhen: CREATE,
+      options: [
+        {
+          label: 'wf.voice.createFromDescription',
+          patches: [{ target: target('create_from'), value: 'description' }],
+          bypassNodes: [SAMPLE],
+        },
+        {
+          label: 'wf.voice.createFromRecording',
+          patches: [{ target: target('create_from'), value: 'recording' }],
+        },
+      ],
+    },
+    {
+      kind: 'text',
+      key: 'design',
+      label: 'wf.voice.design',
+      hint: 'wf.voice.designHint',
+      placeholder: 'wf.voice.designPlaceholder',
+      target: target('design'),
+      default: '',
+      multiline: true,
+      required: true,
+      showWhen: [CREATE, { key: 'createFrom', equals: CREATE_DESCRIPTION }],
+    },
+    {
+      kind: 'text',
+      key: 'sampleText',
+      label: 'wf.voice.sampleText',
+      hint: 'wf.voice.sampleTextHint',
+      placeholder: 'wf.voice.sampleTextPlaceholder',
+      target: target('sample_text'),
+      default: '',
+      multiline: true,
+      required: true,
+      showWhen: [CREATE, { key: 'createFrom', equals: CREATE_DESCRIPTION }],
     },
     {
       kind: 'audio',
@@ -127,7 +241,9 @@ export const voxcpmVoice: WorkflowManifest = {
       label: 'wf.voice.sample',
       hint: 'wf.voice.sampleHint',
       target: { nodeId: SAMPLE, input: 'audio' },
+      required: true,
       omitWhenEmpty: true,
+      showWhen: [CREATE, { key: 'createFrom', equals: CREATE_RECORDING }],
     },
     {
       kind: 'text',
@@ -137,7 +253,8 @@ export const voxcpmVoice: WorkflowManifest = {
       placeholder: 'wf.voice.saveAsPlaceholder',
       target: target('save_voice_as'),
       default: '',
-      showWhen: { key: 'sample', filled: true },
+      required: true,
+      showWhen: [CREATE, { key: 'createFrom', equals: CREATE_RECORDING }],
     },
     // Before the tone fields: in emotion mode it removes the tone clip's
     // LoadAudio, and the clip field below then skips its missing node.
@@ -147,6 +264,8 @@ export const voxcpmVoice: WorkflowManifest = {
       label: 'wf.voice.tone',
       hint: 'wf.voice.toneHint',
       defaultIndex: MODE_EMOTION,
+      section: 'wf.voice.sectionTone',
+      showWhen: SAY,
       options: [
         {
           label: 'wf.voice.toneEmotion',
@@ -166,7 +285,8 @@ export const voxcpmVoice: WorkflowManifest = {
       hint: 'wf.voice.emotionHint',
       defaultIndex: 0,
       remember: true,
-      showWhen: { key: 'mode', equals: MODE_EMOTION },
+      section: 'wf.voice.sectionTone',
+      showWhen: [SAY, { key: 'mode', equals: MODE_EMOTION }],
       options: EMOTIONS.map((emotion) => ({
         label: `wf.voice.emotions.${emotion}`,
         patches: [{ target: target('emotion'), value: emotion }],
@@ -180,7 +300,8 @@ export const voxcpmVoice: WorkflowManifest = {
       placeholder: 'wf.voice.stylePlaceholder',
       target: target('style'),
       default: '',
-      showWhen: { key: 'mode', equals: MODE_EMOTION },
+      section: 'wf.voice.sectionTone',
+      showWhen: [SAY, { key: 'mode', equals: MODE_EMOTION }],
     },
     {
       kind: 'audio',
@@ -190,7 +311,8 @@ export const voxcpmVoice: WorkflowManifest = {
       target: { nodeId: TONE, input: 'audio' },
       required: true,
       omitWhenEmpty: true,
-      showWhen: { key: 'mode', equals: MODE_CLIP },
+      section: 'wf.voice.sectionTone',
+      showWhen: [SAY, { key: 'mode', equals: MODE_CLIP }],
     },
     {
       kind: 'text',
@@ -200,7 +322,8 @@ export const voxcpmVoice: WorkflowManifest = {
       placeholder: 'wf.voice.clipTextPlaceholder',
       target: target('tone_text'),
       default: '',
-      showWhen: { key: 'mode', equals: MODE_CLIP },
+      section: 'wf.voice.sectionTone',
+      showWhen: [SAY, { key: 'mode', equals: MODE_CLIP }],
     },
     {
       kind: 'select',
@@ -208,7 +331,8 @@ export const voxcpmVoice: WorkflowManifest = {
       label: 'wf.voice.clipFrom',
       hint: 'wf.voice.clipFromHint',
       defaultIndex: 0,
-      showWhen: { key: 'mode', equals: MODE_CLIP },
+      section: 'wf.voice.sectionTone',
+      showWhen: [SAY, { key: 'mode', equals: MODE_CLIP }],
       options: [
         {
           label: 'wf.voice.clipFromOther',
@@ -220,6 +344,7 @@ export const voxcpmVoice: WorkflowManifest = {
         },
       ],
     },
+    // VoxCPM2 settings: a conversion runs CosyVoice3 only.
     {
       kind: 'number',
       key: 'cfg',
@@ -230,6 +355,7 @@ export const voxcpmVoice: WorkflowManifest = {
       min: 1,
       max: 4,
       advanced: true,
+      showWhen: { key: 'task', oneOf: [TASK_SAY, TASK_CREATE] },
     },
     {
       kind: 'number',
@@ -242,6 +368,7 @@ export const voxcpmVoice: WorkflowManifest = {
       max: 30,
       integer: true,
       advanced: true,
+      showWhen: { key: 'task', oneOf: [TASK_SAY, TASK_CREATE] },
     },
     {
       kind: 'seed',
@@ -254,6 +381,8 @@ export const voxcpmVoice: WorkflowManifest = {
   ],
 };
 
-/** Mode and origin values "Use in → set the tone" opens the form with. */
+/** Values "Use in" opens the form with (cf. nextStep.ts). */
+export const VOXCPM_TASK = { say: TASK_SAY, convert: TASK_CONVERT, create: TASK_CREATE } as const;
+export const VOXCPM_CREATE_RECORDING = CREATE_RECORDING;
 export const VOXCPM_CLIP_MODE = MODE_CLIP;
 export const VOXCPM_SAME_VOICE = 1;
