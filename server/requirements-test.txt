@@ -5,3 +5,5 @@ numpy
 pillow
 pytest
 ruff
+# komfy-faces assignment (Hungarian pairing); OpenCV is stubbed there.
+scipy

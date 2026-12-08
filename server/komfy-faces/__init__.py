@@ -192,6 +192,8 @@ class KomfyFaceComposite:
 
     @classmethod
     def INPUT_TYPES(cls):
+        from .composite import ASSIGN_MODES, ASSIGN_THRESHOLD, DEFAULT_MARGIN
+
         return {
             "required": {
                 "video_1": ("VIDEO", {
@@ -208,7 +210,8 @@ class KomfyFaceComposite:
                     "tooltip": "Edge softness, in % of the face height"}),
                 "min_similarity": ("FLOAT", {
                     "default": 0.3, "min": 0.0, "max": 1.0, "step": 0.05,
-                    "tooltip": "A face less similar than this to every reference is left as it is in clip 1"}),
+                    "tooltip": "A face at least this similar to a reference gets that character. "
+                               "Under it, the assignment mode decides"}),
                 "save_masks": ("BOOLEAN", {
                     "default": False,
                     "tooltip": "Also save a preview with each character's area tinted"}),
@@ -217,6 +220,15 @@ class KomfyFaceComposite:
             "optional": {
                 "video_3": ("VIDEO",),
                 "reference_3": ("IMAGE",),
+                # Optional, so that recipes saved before them still run.
+                "assignment": (ASSIGN_MODES, {
+                    "default": ASSIGN_THRESHOLD,
+                    "tooltip": "threshold: a face under min_similarity stays as in clip 1. closest: "
+                               "it still gets the character it resembles clearly more than the others"}),
+                "margin": ("FLOAT", {
+                    "default": DEFAULT_MARGIN, "min": 0.0, "max": 1.0, "step": 0.01,
+                    "tooltip": "closest mode: how much more similar to that character than to "
+                               "any other a face under the threshold must be"}),
             },
             "hidden": {"komfy_graph": "PROMPT"},
         }
@@ -228,8 +240,16 @@ class KomfyFaceComposite:
 
     def composite(self, video_1, reference_1, video_2, reference_2, mask_scale, feather,
                   min_similarity, save_masks, filename_prefix, video_3=None, reference_3=None,
-                  komfy_graph=None):
-        from .composite import Face, assign, compose, fill_and_smooth, link_tracks, preview
+                  assignment=None, margin=None, komfy_graph=None):
+        from .composite import (
+            ASSIGN_CLOSEST, ASSIGN_MODES, ASSIGN_THRESHOLD, DEFAULT_MARGIN,
+            Face, assign, compose, fill_and_smooth, link_tracks, preview,
+        )
+
+        assignment = assignment or ASSIGN_THRESHOLD
+        if assignment not in ASSIGN_MODES:
+            raise ValueError(f"Unknown assignment mode {assignment!r}")
+        margin = DEFAULT_MARGIN if margin is None else float(margin)
 
         videos = [video_1, video_2]
         refs = [reference_1, reference_2]
@@ -303,17 +323,20 @@ class KomfyFaceComposite:
             total = len(frames_faces)
 
             link_tracks(frames_faces)
-            boxes, sims = assign(frames_faces, len(videos), min_similarity)
+            boxes, sims, by_lead = assign(frames_faces, len(videos), min_similarity, assignment, margin)
             for n, seq in enumerate(boxes, 1):
                 if not sims[n - 1]:
                     best = max((f.scores[n - 1] for fs in frames_faces for f in fs), default=0.0)
-                    raise ValueError(
-                        f"Character {n} not recognized ({best:.2f} < {min_similarity:g}). "
-                        + KEPT.format(fix="sharper photo"))
+                    why = (f"{best:.2f} < {min_similarity:g}" if assignment != ASSIGN_CLOSEST
+                           else f"best {best:.2f}, no lead of {margin:g}")
+                    raise ValueError(f"Character {n} not recognized ({why}). "
+                                     + KEPT.format(fix="sharper photo"))
                 boxes[n - 1], filled = fill_and_smooth(seq)
                 missing = sum(b is None for b in boxes[n - 1])
+                lead_note = (f", {by_lead[n - 1]} of them under {min_similarity:g} by a lead of {margin:g}"
+                             if by_lead[n - 1] else "")
                 print(f"[komfy-faces] character {n}: recognized on {len(sims[n - 1])}/{total} frames "
-                      f"(mean similarity {np.mean(sims[n - 1]):.2f}), {filled} interpolated, "
+                      f"(mean similarity {np.mean(sims[n - 1]):.2f}{lead_note}), {filled} interpolated, "
                       f"{missing} left as clip 1")
 
             # Pass 2: composite, written straight to ffmpeg.

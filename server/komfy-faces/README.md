@@ -42,6 +42,14 @@ character's best face, with no visible seam.
      scores averaged along the track over ±4 frames. Recognition decides,
      not the track, so two faces that cross do not swap as long as both
      stay readable.
+   - Under `min_similarity`, the `threshold` mode leaves a face as in clip
+     1. The `closest` mode still gives it to a character when the face
+     leads its second most similar character by `margin`, on the scores
+     averaged over ±4 frames or over the whole track: a face recognized
+     front on keeps its character in profile, and reference photos that
+     only weakly match the take still sort the faces. A stranger looks
+     about as unlike every reference, so it gets no lead. The log counts
+     the frames given this way.
    - A character missing for up to 12 frames (a profile, a hand) gets an
      interpolated box. Past that, no mask: clip 1 shows through. Boxes are
      averaged over ±2 frames against jitter.
@@ -69,7 +77,9 @@ kept on top wherever the two masks touch.
 | `video_3` / `reference_3` | Optional third character (the app offers two) |
 | `mask_scale` | Size of the pasted area around each face (1 = face and hairline) |
 | `feather` | Edge softness in % of the face height (2) |
-| `min_similarity` | A face less similar than this to every reference stays as in clip 1 (0.3; strangers score about 0.2) |
+| `min_similarity` | A face at least this similar to a reference gets that character (0.3; strangers score about 0.2) |
+| `assignment` | Under the threshold: `threshold` leaves the face as in clip 1, `closest` still gives it to the character it resembles clearly more than the others (optional, `threshold` by default) |
+| `margin` | `closest` only: the lead a face under the threshold needs over its second most similar character, on scores averaged over a few frames or over its whole track (0.08, a first guess) |
 | `save_masks` | Also writes `…_masks.mp4`, each character's area tinted, to check who got which face |
 
 Reference photos: a sharp, front-facing face; when a photo shows several
