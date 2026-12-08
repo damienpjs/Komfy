@@ -126,6 +126,26 @@ echo "  code      : ${COMFY_DIR}"
 echo "─────────────────────────────────────────"
 
 # ---------------------------------------------------------------------------
+# Data folders: refuse to start on a symlink to nothing
+# ---------------------------------------------------------------------------
+# BASE_DIR or its data folders may be symlinks into a disk image. If it is not
+# mounted yet, ComfyUI boots anyway but every node pack that creates a folder
+# there at load time drops its nodes (LoadAudio, LoadVideo, Load3D...) until
+# the next restart. The Komfy supervisor runs the same check before it spawns
+# this script.
+missing_data=0
+for dir in "$BASE_DIR" "$BASE_DIR/input" "$BASE_DIR/output" "$BASE_DIR/temp" "$BASE_DIR/models" "$BASE_DIR/custom_nodes"; do
+  if [ -L "$dir" ] && [ ! -e "$dir" ]; then
+    echo "Data folder points to nothing (disk not mounted?): $dir -> $(readlink "$dir")" >&2
+    missing_data=1
+  fi
+done
+if [ "$missing_data" -ne 0 ]; then
+  echo "ComfyUI not started: mount the disk, then start again." >&2
+  exit 1
+fi
+
+# ---------------------------------------------------------------------------
 # Bannière de fin de démarrage
 # ---------------------------------------------------------------------------
 # Rappel bien visible de l'URL à coller dans l'app Komfy (assistant de première

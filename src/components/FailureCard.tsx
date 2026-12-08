@@ -17,6 +17,7 @@ import type { ExecutionError } from '../store/execution';
 import { useToast } from '../store/toast';
 import { makeStyles, useTheme } from '../theme/theme';
 import { MIN_TOUCH_TARGET, radii, spacing, typography } from '../theme/tokens';
+import { supervisorFailureText } from '../utils/supervisorFailure';
 
 const OUT_OF_MEMORY = /out of memory|OutOfMemory|\bOOM\b/i;
 
@@ -60,9 +61,7 @@ export function FailureCard({ error, pendingCount, onDismiss }: Props) {
               t('queue.restartFailed'),
               e instanceof SupervisorError && e.status === 404
                 ? t('queue.restartTooOld')
-                : e instanceof Error
-                  ? e.message
-                  : String(e),
+                : supervisorFailureText(e, t),
             );
           } finally {
             setRestarting(false);

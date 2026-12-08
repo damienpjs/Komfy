@@ -76,8 +76,8 @@ turn ComfyUI off and on from the app afterwards.
 | Method | Path | Auth | Result |
 |---|---|---|---|
 | GET  | `/health`      | no  | `{ supervisor, comfy: "up"\|"down"\|"starting"\|"frozen", pid, since }` |
-| POST | `/start`       | yes | `202 { starting:true }` · `409` if ComfyUI already runs or holds its port without answering |
-| POST | `/restart`     | yes | `202 { starting:true }` · `409` if it does not stop within 20 s |
+| POST | `/start`       | yes | `202 { starting:true }` · `409` if ComfyUI already runs or holds its port without answering · `503` if a data folder points to nothing |
+| POST | `/restart`     | yes | `202 { starting:true }` · `409` if it does not stop within 20 s · `503` if a data folder points to nothing |
 | POST | `/stop`        | yes | `200 { stopped:true }` · `409` if nothing to stop |
 | GET  | `/ws?token=…`  | yes | WebSocket: replays recent log lines, then tails live |
 
@@ -89,6 +89,17 @@ starts with `COMFY_START_ARGS` unchanged. `/restart` stops ComfyUI, waits
 until its port stops answering, then starts it: chaining `/stop` and `/start`
 from a client would hit the anti-double-launch `409`, since `/stop` returns
 before the process has exited. A restart drops ComfyUI's in-memory queue.
+
+Before it starts anything, `/start` and `/restart` check that `BASE_DIR` and
+its `input`, `output`, `temp`, `models` and `custom_nodes` folders are not
+symlinks to nothing, typically into a disk image that is not mounted yet.
+ComfyUI would boot anyway, but each node pack that creates a folder there at
+load time fails and its nodes stay missing until the next restart (`LoadAudio`
+disappears, and the app reports it as a missing node). The answer is
+`503 { error, reason: "data-missing", missing: [targets] }`, which the app
+shows as "mount the disk, then try again". `/restart` checks before it stops
+ComfyUI, so a running instance is never left off. `scripts/start-comfy.sh`
+runs the same check for a launch by hand.
 
 `/stop` (and the stop half of `/restart`) sends SIGTERM, then SIGKILL after
 8 s, whether or not the supervisor launched ComfyUI. A frozen ComfyUI gets
