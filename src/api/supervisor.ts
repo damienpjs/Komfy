@@ -27,6 +27,14 @@ export type SupervisorWsMessage =
   | { type: 'log'; line: string; at: number }
   | { type: 'state'; comfy: ComfyState; code?: number; at?: number };
 
+/**
+ * Why the supervisor refused, when it says so. 'data-missing': BASE_DIR or one
+ * of its data folders is a symlink to nothing (a disk not mounted), so
+ * /start and /restart answer 503 instead of booting a ComfyUI without the
+ * nodes that need those folders (LoadAudio...).
+ */
+export type SupervisorRefusal = 'data-missing';
+
 export class SupervisorError extends Error {
   public readonly kind: FailureKind;
 
@@ -34,6 +42,9 @@ export class SupervisorError extends Error {
     message: string,
     public readonly status?: number,
     kind?: FailureKind,
+    public readonly reason?: SupervisorRefusal,
+    /** With 'data-missing': the absent link targets. */
+    public readonly missing: string[] = [],
   ) {
     super(message);
     this.name = 'SupervisorError';
@@ -80,13 +91,19 @@ async function request<T>(
     });
     if (!res.ok) {
       let message = `HTTP ${res.status}`;
+      let reason: SupervisorRefusal | undefined;
+      let missing: string[] = [];
       try {
-        const body = (await res.json()) as { error?: string };
+        const body = (await res.json()) as { error?: string; reason?: string; missing?: unknown };
         if (body?.error) message = body.error;
+        if (body?.reason === 'data-missing') {
+          reason = body.reason;
+          if (Array.isArray(body.missing)) missing = body.missing.filter((m): m is string => typeof m === 'string');
+        }
       } catch {
         /* empty body */
       }
-      throw new SupervisorError(message, res.status);
+      throw new SupervisorError(message, res.status, undefined, reason, missing);
     }
     const text = await res.text();
     return (text ? JSON.parse(text) : undefined) as T;

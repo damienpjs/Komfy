@@ -24,6 +24,12 @@
  * process lives on, every request is reset). /start refuses it (a second
  * instance would die on the port); /restart and /stop SIGKILL it.
  *
+ * /start and /restart answer 503 { error, reason: "data-missing", missing }
+ * (the absent link targets) when BASE_DIR or one of its data folders is a
+ * symlink to nothing (a disk image not mounted yet): ComfyUI would boot
+ * without the nodes that create a folder there (LoadAudio...). /restart
+ * checks before it stops anything.
+ *
  * /start and /restart take an optional JSON body { "mode": "sdpa" | "split" }:
  * the attention backend passed to scripts/start-comfy.* (it replaces the one
  * in COMFY_START_ARGS, the other args stay). No body = COMFY_START_ARGS as is.
@@ -211,6 +217,43 @@ function pollLog() {
   });
 }
 
+// ── Data folders ────────────────────────────────────────────────────────────
+/** Folders ComfyUI resolves under --base-directory and needs at boot. */
+const DATA_DIRS = ['input', 'output', 'temp', 'models', 'custom_nodes'];
+
+/**
+ * BASE_DIR and its data folders that are symlinks to nothing, e.g. into a disk
+ * image that is not mounted yet. ComfyUI boots anyway but every node pack that
+ * creates a folder there at load time fails and drops its nodes (LoadAudio,
+ * LoadVideo, Load3D...), until the next restart. A missing plain folder is
+ * fine: ComfyUI creates it.
+ */
+function missingDataDirs() {
+  const missing = [];
+  for (const p of [BASE_DIR, ...DATA_DIRS.map((d) => path.join(BASE_DIR, d))]) {
+    try {
+      if (!fs.lstatSync(p).isSymbolicLink() || fs.existsSync(p)) continue;
+      missing.push({ link: p, target: path.resolve(path.dirname(p), fs.readlinkSync(p)) });
+    } catch {
+      /* absent: nothing to check */
+    }
+  }
+  return missing;
+}
+
+/** Throws a 503 (reason data-missing) when a data folder points to nothing. */
+function assertDataDirs() {
+  const missing = missingDataDirs();
+  if (missing.length === 0) return;
+  const detail = missing.map((m) => `${m.link} → ${m.target}`).join(', ');
+  log(`refusing to start comfy, data folders point to nothing: ${detail}`);
+  const err = new Error(`ComfyUI data folders point to nothing (disk not mounted?): ${detail}`);
+  err.code = 503;
+  err.reason = 'data-missing';
+  err.missing = missing.map((m) => m.target);
+  throw err;
+}
+
 // ── Process control ─────────────────────────────────────────────────────────
 /** COMFY_START_ARGS with the attention backend swapped for `mode` (when set). */
 function startArgs(mode) {
@@ -238,6 +281,7 @@ async function startComfy(mode) {
     err.code = 409;
     throw err;
   }
+  assertDataDirs();
   starting = true;
   startedAt = Date.now();
   broadcast({ type: 'state', comfy: 'starting', at: startedAt });
@@ -370,6 +414,8 @@ async function restartComfy(mode) {
     err.code = 409;
     throw err;
   }
+  // Checked before the stop: a restart that cannot start would leave it off.
+  assertDataDirs();
   // Anything but a free port (up, busy or frozen) has to be stopped first.
   if (child || (await probeComfy()) !== 'refused') {
     await stopComfy();
@@ -467,7 +513,7 @@ const server = http.createServer(async (req, res) => {
       else await startComfy(mode);
       return json(res, 202, { starting: true });
     } catch (e) {
-      return json(res, e.code || 500, { error: e.message });
+      return json(res, e.code || 500, { error: e.message, reason: e.reason, missing: e.missing });
     }
   }
 

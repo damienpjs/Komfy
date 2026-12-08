@@ -1266,6 +1266,8 @@ export default {
     startFailed: 'Impossible de démarrer ComfyUI',
     stopFailed: 'Impossible d’arrêter ComfyUI',
     alreadyRunning: 'ComfyUI tourne déjà.',
+    dataMissing:
+      'Les dossiers de données de ComfyUI pointent vers un disque qui n’est pas monté. Montez-le, puis réessayez.\n\n{{paths}}',
     frozen: 'ComfyUI est figé',
     frozenHint: 'Il garde son port mais ne répond plus depuis 20 s. Seul un redémarrage forcé le débloque.',
     forceRestart: 'Forcer le redémarrage',

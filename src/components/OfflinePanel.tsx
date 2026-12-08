@@ -23,6 +23,7 @@ import { useSettings } from '../store/settings';
 import { useToast } from '../store/toast';
 import { makeStyles, useTheme } from '../theme/theme';
 import { MIN_TOUCH_TARGET, radii, spacing, typography } from '../theme/tokens';
+import { supervisorFailureText } from '../utils/supervisorFailure';
 import { AttentionModePicker } from './AttentionModePicker';
 
 type Status = 'ok' | 'ko' | 'na';
@@ -144,7 +145,7 @@ export function OfflinePanel() {
       if (e instanceof SupervisorError && e.status === 409) {
         showToast(t('supervisor.alreadyRunning'));
       } else {
-        Alert.alert(t('supervisor.startFailed'), e instanceof Error ? e.message : String(e));
+        Alert.alert(t('supervisor.startFailed'), supervisorFailureText(e, t));
       }
     } finally {
       setBusy(false);
@@ -166,9 +167,7 @@ export function OfflinePanel() {
               t('queue.restartFailed'),
               e instanceof SupervisorError && e.status === 404
                 ? t('queue.restartTooOld')
-                : e instanceof Error
-                  ? e.message
-                  : String(e),
+                : supervisorFailureText(e, t),
             );
           } finally {
             setBusy(false);

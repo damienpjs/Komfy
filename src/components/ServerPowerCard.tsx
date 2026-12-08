@@ -17,6 +17,7 @@ import { useSupervisor, type PowerState } from '../hooks/useSupervisor';
 import { useToast } from '../store/toast';
 import { makeStyles, ThemeOverride } from '../theme/theme';
 import { MIN_TOUCH_TARGET, radii, signature, spacing, typography } from '../theme/tokens';
+import { supervisorFailureText } from '../utils/supervisorFailure';
 import { AttentionModePicker } from './AttentionModePicker';
 import { DotGrid } from './DotGrid';
 
@@ -67,7 +68,7 @@ export function ServerPowerCard({ pendingCount = 0 }: { pendingCount?: number })
       } else if (e instanceof SupervisorError && e.status === 404) {
         Alert.alert(failTitle, t('queue.restartTooOld'));
       } else {
-        Alert.alert(failTitle, e instanceof Error ? e.message : String(e));
+        Alert.alert(failTitle, supervisorFailureText(e, t));
       }
     } finally {
       setBusy(false);
