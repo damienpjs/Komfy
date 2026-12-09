@@ -15,6 +15,7 @@ exports[`face-composite patches every field onto its node 1`] = `
 
 exports[`fibo2-edit patches every field onto its node 1`] = `
 {
+  "- 12": "GetImageSize",
   "4.image": "image.png",
   "5.image": "ref1.png",
   "6.image": "ref2.png",
