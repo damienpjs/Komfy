@@ -111,6 +111,31 @@ export function freeFrame(keys: KeyframeValue[], frames: number): number | null 
   );
 }
 
+/**
+ * Frames for `count` pictures inserted between two neighbouring images at
+ * `from` and `to`: spread evenly, each on a whole latent frame when that
+ * keeps KEYFRAME_MIN_GAP from both sides. As many as the stretch holds,
+ * possibly none.
+ */
+export function spreadFrames(from: number, to: number, count: number): number[] {
+  const fit = Math.max(0, Math.floor((to - from) / KEYFRAME_MIN_GAP) - 1);
+  const n = Math.min(Math.max(0, count), fit);
+  const out: number[] = [];
+  let prev = from;
+  for (let j = 1; j <= n; j++) {
+    const ideal = from + ((to - from) * j) / (n + 1);
+    // Room for this one and for every one still to come.
+    const lo = prev + KEYFRAME_MIN_GAP;
+    const hi = to - (n - j + 1) * KEYFRAME_MIN_GAP;
+    const snapped = Math.round(ideal / 8) * 8;
+    const frame =
+      snapped >= lo && snapped <= hi ? snapped : Math.min(hi, Math.max(lo, Math.round(ideal)));
+    out.push(frame);
+    prev = frame;
+  }
+  return out;
+}
+
 export type KeyProblem = 'noImage' | 'pastEnd' | 'tooClose';
 
 /**

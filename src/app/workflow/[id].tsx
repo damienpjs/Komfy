@@ -315,6 +315,8 @@ export default function WorkflowLaunchScreen() {
   const [zoneDrag, setZoneDrag] = useState<{ from: number; to: number } | null>(
     null,
   );
+  // A keyframe picture held in the storyboard: the page holds still under it.
+  const [keyframeDrag, setKeyframeDrag] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
   const pageRef = useRef<View>(null);
   /**
@@ -579,7 +581,7 @@ export default function WorkflowLaunchScreen() {
         // The page holds still under a dragged zone card, but the card may
         // still drive it from the edges (zoneScroller) — hence the offset
         // and content-size tracking below.
-        scrollEnabled={zoneDrag == null}
+        scrollEnabled={zoneDrag == null && !keyframeDrag}
         scrollEventThrottle={16}
         onScroll={(e) => {
           scrollInfo.current.offset = e.nativeEvent.contentOffset.y;
@@ -733,6 +735,7 @@ export default function WorkflowLaunchScreen() {
                 values={values}
                 errors={errors}
                 onChange={setValue}
+                onDragChange={setKeyframeDrag}
               />
             )}
 
