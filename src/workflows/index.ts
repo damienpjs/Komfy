@@ -1,5 +1,6 @@
 /** Registry of the embedded workflows (one file per workflow). */
 
+import { audioNormalize } from './audio-normalize';
 import { faceComposite } from './face-composite';
 import { fibo2Edit } from './fibo2-edit';
 import { fibo2Zone } from './fibo2-zone';
@@ -19,6 +20,7 @@ import { ltx25Flf } from './ltx25-flf';
 import { ltx25I2v } from './ltx25-i2v';
 import { ltx25T2v } from './ltx25-t2v';
 import { ltx25Upscale } from './ltx25-upscale';
+import { voiceIsolate } from './voice-isolate';
 import { voxcpmVoice } from './voxcpm-voice';
 import type { WorkflowManifest } from './types';
 
@@ -33,6 +35,8 @@ export const workflows: WorkflowManifest[] = [
   ltx25A2v,
   ltx25Flf,
   voxcpmVoice,
+  voiceIsolate,
+  audioNormalize,
   ltx25Upscale,
   ltx25CastUpscale,
   faceComposite,

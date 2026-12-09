@@ -33,13 +33,15 @@ export type WorkflowIconKey =
   | 'a2v'
   | 'flf'
   | 'voice'
+  | 'isolate'
+  | 'normalize'
   | 'graph';
 
 const ICON_KEYS: WorkflowIconKey[] = [
   'graph', 't2i', 'i2i', 'edit', 'depth', 'repaint', 'context', 'drawReplace',
   'inpaint', 'detect', 'outpaint', 'upscale', 'videoUpscale', 'castUpscale',
   'faceComposite', 'video', 't2v', 'i2v',
-  'a2v', 'flf', 'voice',
+  'a2v', 'flf', 'voice', 'isolate', 'normalize',
 ];
 
 const KEYS = new Set<string>(ICON_KEYS);
@@ -271,6 +273,27 @@ export function WorkflowIcon({ name, color, knockout = 'transparent', size = 30 
           {textLeft}
           {arrow}
           <Path d="M21 14.5v3M24 11.5v9M27 13v6M30 15v2" {...s} />
+        </>
+      );
+      break;
+    case 'isolate':
+      // A voice in its background (tinted box) comes out alone.
+      body = (
+        <>
+          <Rect x={1} y={10.5} width={11} height={11} rx={2.3} {...tint} />
+          <Path d="M3.5 14.5v3M6.5 12.5v7M9.5 14v4" {...s} />
+          {arrow}
+          <Path d="M21 14.5v3M24 11.5v9M27 13v6M30 15v2" {...s} />
+        </>
+      );
+      break;
+    case 'normalize':
+      // Uneven sound bars come out level.
+      body = (
+        <>
+          <Path d="M2 15v2M5 10v12M8 14v4M11 12v8" {...s} />
+          {arrow}
+          <Path d="M21 12.5v7M24 12.5v7M27 12.5v7M30 12.5v7" {...s} />
         </>
       );
       break;

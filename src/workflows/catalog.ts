@@ -181,7 +181,11 @@ export const ENGINES: EngineCard[] = [
       {
         key: 'voice',
         title: 'catalog.sections.voice',
-        entries: [single('voice', 'voxcpm-voice', 'voice', 'VOXCPM 2')],
+        entries: [
+          single('voice', 'voxcpm-voice', 'voice', 'VOXCPM 2'),
+          single('isolate', 'voice-isolate', 'isolate', 'ROFORMER'),
+          single('normalize', 'audio-normalize', 'normalize', 'FFMPEG'),
+        ],
       },
     ],
   },

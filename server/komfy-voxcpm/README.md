@@ -168,6 +168,75 @@ commands above, and a directory junction (`mklink /J`) for the link.
 ffmpeg must be on the PATH (on a Mac, the Homebrew folders are added for a
 ComfyUI started with a bare PATH).
 
+## Voice isolation
+
+`KomfyVoiceIsolate` ("Isolate a voice · Komfy", isolate.py) keeps the speech
+of a clip (an audio file or the sound of a video) and drops the music or the
+background noise behind it. It backs the Komfy **Isolate a voice** entry.
+
+One pass of Kimberley Jensen's Mel-Band Roformer vocals model
+(`vocals_mel_band_roformer.ckpt`) through
+[python-audio-separator](https://github.com/nomadkaraoke/python-audio-separator),
+run like VoxCPM2: a child process in its own virtualenv
+(`isolate_runner.py`), progress per chunk of sound, an Interrupt kills it.
+The clip goes in as 44.1 kHz stereo, the voice comes out at -1 dBFS peak
+(a plain gain), as the same waveform mp4 as the voices above.
+
+Why this model: the best vocals score in audio-separator's list (SDR 12.6,
+against 11.8 for BS-Roformer and 10.8 for Demucs v4). On a 25 s French line
+mixed with a synth chord and pink noise (2026-12-09) it took the mix from
+-7.8 to 16.3 dB SI-SDR; a second pass through the Mel-Roformer denoiser
+added nothing (16.27 dB both ways), so there is none. About 17 s for those
+25 s on an M3 Max with a ComfyUI render sharing the GPU.
+
+Limits: a sung track stays (a singer is a voice to the model), every person
+speaking stays, and so does the room's reverb.
+
+| Input | Notes |
+|---|---|
+| `engine` | `Mel-Band Roformer`, or what is missing, as for VoxCPM2 |
+| `audio` | The clip (AUDIO), 10 minutes at most |
+| `filename_prefix` | Default `komfy/voice-isolate` (the app sets its own) |
+
+The runner never downloads: audio-separator fetches a missing file on load,
+so every HTTP request is refused and the error names the folder. The
+`engine` list checks the three files it reads in `models/`:
+`vocals_mel_band_roformer.ckpt`, `vocals_mel_band_roformer.yaml` and
+`download_checks.json`.
+
+**Install** (about 0.9 GB of weights, 1.5 GB of packages):
+
+```bash
+mkdir -p ~/Documents/voice-isolate && cd ~/Documents/voice-isolate
+uv venv -p 3.11 .venv
+uv pip install -p .venv/bin/python "audio-separator[cpu]==0.49.1"
+.venv/bin/audio-separator --model_file_dir models --download_model_only \
+  -m vocals_mel_band_roformer.ckpt
+```
+
+`[cpu]` is the right extra on a Mac too: it still runs on MPS. On a CUDA
+machine use `[gpu]`.
+
+## Loudness normalization
+
+`KomfyAudioNormalize` ("Normalize an audio · Komfy", normalize.py) brings a
+clip to a standard integrated loudness, its true peaks under -1.5 dBTP. It
+backs the Komfy **Normalize an audio** entry. ffmpeg's `loudnorm` (EBU
+R128) in two passes, no model and nothing to install beyond ffmpeg: a few
+seconds on the CPU, in the ComfyUI process.
+
+| Input | Notes |
+|---|---|
+| `audio` | The clip (AUDIO), 20 minutes at most. A silent clip is refused |
+| `target` | `voice` -16 LUFS (podcasts, phones), `loud` -14 LUFS (YouTube, social networks), `broadcast` -23 LUFS (TV) |
+| `evenness` | `keep`: one gain for the whole clip (loudnorm's linear mode, which switches to its dynamic mode on its own when a peak would cross the ceiling). `even`: `dynaudnorm` over about 3 s first, then loudnorm |
+| `filename_prefix` | Default `komfy/audio-normalize` |
+
+Measured on a line whose first 12 s were 19 LU under the rest (2026-12-09):
+`keep` reached -16.4 LUFS with the gap untouched, `even` reached -16.0 LUFS
+with both halves 0.4 LU apart. `even` also lifts the background in the
+pauses: on a noisy clip, isolate the voice first.
+
 ## Configuration
 
 Environment of the ComfyUI process, all optional:
@@ -177,6 +246,7 @@ Environment of the ComfyUI process, all optional:
 | `KOMFY_VOXCPM_DIR` | `~/Documents/voxcpm` | Holds `.venv`, `checkpoints` (VoxCPM2) and `asr` (faster-whisper) |
 | `KOMFY_VOXCPM_DEVICE` | `auto` | `auto` (CUDA, else MPS, else CPU), `cpu`, `cuda` or `mps` |
 | `KOMFY_COSYVOICE_DIR` | `~/Documents/cosyvoice` | The CosyVoice checkout, with `.venv` and `pretrained_models/Fun-CosyVoice3-0.5B` |
+| `KOMFY_ISOLATE_DIR` | `~/Documents/voice-isolate` | Holds `.venv` (audio-separator) and `models` (the Mel-Band Roformer) |
 
 ## Licences
 
@@ -184,3 +254,7 @@ VoxCPM2 and CosyVoice3 are Apache 2.0, faster-whisper is MIT and the Whisper
 weights are MIT. VoxCPM2's model card forbids impersonation, fraud and
 disinformation, and asks that AI-generated speech be labelled: clone a voice
 only with its owner's consent.
+
+python-audio-separator is MIT. The Mel-Band Roformer weights are a community
+release (Kimberley Jensen), fetched from the UVR model repository: check
+their terms before any use beyond a personal one.
