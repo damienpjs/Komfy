@@ -1,5 +1,11 @@
 // Jest Snapshot v1, https://goo.gl/fbAQLP
 
+exports[`audio-normalize patches every field onto its node 1`] = `
+{
+  "2.audio": "clip.wav",
+}
+`;
+
 exports[`face-composite patches every field onto its node 1`] = `
 {
   "1.file": "video1.mp4",
@@ -601,6 +607,12 @@ exports[`ltx25-upscale patches every field onto its node 1`] = `
   "1.prompt": "prompt from the test",
   "1.seed": 123456789,
   "2.file": "video.mp4",
+}
+`;
+
+exports[`voice-isolate patches every field onto its node 1`] = `
+{
+  "2.audio": "clip.wav",
 }
 `;
 

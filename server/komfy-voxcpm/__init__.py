@@ -46,6 +46,12 @@ The check runs on every /object_info: finishing the install needs no
 restart. CosyVoice3 (voice conversion) and the Whisper transcriber are only
 needed for a tone clip, and checked when one is used.
 
+A second node, `KomfyVoiceIsolate` (isolate.py), keeps the voice of a clip
+and drops its music or background noise (a Mel-Band Roformer, in its own
+virtualenv too), and a third, `KomfyAudioNormalize` (normalize.py), brings
+a clip to a standard loudness with ffmpeg's loudnorm (no model). Both return
+the same kind of mp4.
+
 Saved voices: `models/voices` (one sample per voice, wav/mp3/m4a/flac/ogg).
 
 Configuration (environment of the ComfyUI process, optional):
@@ -349,14 +355,18 @@ def _ffmpeg(env):
     return ffmpeg
 
 
-def _to_wav(src, out, env, seconds=None):
-    """Any audio (a saved m4a voice, an uploaded clip) as a mono 16-bit WAV,
+def _to_wav(src, out, env, seconds=None, channels=1, rate=None):
+    """Any audio (a saved m4a voice, an uploaded clip) as a 16-bit WAV, mono
+    unless `channels` says otherwise, resampled to `rate` if given, and
     optionally cut to its first `seconds`: no codec library needed in the
     child venvs, and every model reads the same file."""
     cmd = [_ffmpeg(env), "-y", "-v", "error", "-i", src]
     if seconds is not None:
         cmd += ["-t", f"{seconds:.3f}"]
-    cmd += ["-ac", "1", "-c:a", "pcm_s16le", out]
+    cmd += ["-ac", str(channels)]
+    if rate is not None:
+        cmd += ["-ar", str(rate)]
+    cmd += ["-c:a", "pcm_s16le", out]
     res = subprocess.run(cmd, capture_output=True, text=True, env=env)
     if res.returncode != 0 or not os.path.isfile(out):
         raise RuntimeError(f"Could not decode {os.path.basename(src)}:\n" + res.stderr[-800:])
@@ -720,5 +730,17 @@ class KomfyVoxCPM:
             shutil.rmtree(tmpdir, ignore_errors=True)
 
 
-NODE_CLASS_MAPPINGS = {"KomfyVoxCPM": KomfyVoxCPM}
-NODE_DISPLAY_NAME_MAPPINGS = {"KomfyVoxCPM": "VoxCPM2 voice · Komfy"}
+# Last: isolate.py and normalize.py import the helpers above from this module.
+from .isolate import KomfyVoiceIsolate  # noqa: E402
+from .normalize import KomfyAudioNormalize  # noqa: E402
+
+NODE_CLASS_MAPPINGS = {
+    "KomfyVoxCPM": KomfyVoxCPM,
+    "KomfyVoiceIsolate": KomfyVoiceIsolate,
+    "KomfyAudioNormalize": KomfyAudioNormalize,
+}
+NODE_DISPLAY_NAME_MAPPINGS = {
+    "KomfyVoxCPM": "VoxCPM2 voice · Komfy",
+    "KomfyVoiceIsolate": "Isolate a voice · Komfy",
+    "KomfyAudioNormalize": "Normalize an audio · Komfy",
+}

@@ -44,6 +44,9 @@ describe('catalog', () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(engineOf('fibo2-zone')?.key).toBe('fibo2');
     expect(engineOf('voxcpm-voice')?.key).toBe('voice');
+    expect(engineOf('voice-isolate')?.key).toBe('voice');
+    expect(iconOf('voice-isolate')).toBe('isolate');
+    expect(iconOf('audio-normalize')).toBe('normalize');
     expect(engineOf('nope')).toBeUndefined();
   });
 
@@ -232,6 +235,36 @@ describe('nextStepTargets', () => {
       '1': { class_type: 'KomfyVoxCPM', inputs: { task: 'create', create_from: 'recording' } },
     });
     expect(recorded.map((t) => t.label)).toEqual(['viewer.useVoice']);
+  });
+
+  it('sends an isolated voice on to be kept, converted or spoken by a face', () => {
+    const targets = nextStepTargets(image({ isVideo: true, filename: 'i.mp4' }), {
+      '1': { class_type: 'KomfyVoiceIsolate', inputs: { engine: 'Mel-Band Roformer' } },
+    });
+    expect(targets.map((t) => t.label)).toEqual([
+      'viewer.useKeepVoice',
+      'viewer.useChangeVoice',
+      'viewer.useVoice',
+      'viewer.useNormalize',
+    ]);
+    const ref = 'komfy/i.mp4 [output]';
+    expect(targets[0].values).toEqual({ task: VOXCPM_TASK.create, createFrom: VOXCPM_CREATE_RECORDING, sample: ref });
+    expect(targets[1].values).toEqual({ task: VOXCPM_TASK.convert, source: ref });
+    expect(targets[2].values).toEqual({ voice: ref });
+    expect(targets[3]).toMatchObject({ manifestId: 'audio-normalize', values: { clip: ref } });
+    const normalized = nextStepTargets(image({ isVideo: true }), {
+      '1': { class_type: 'KomfyAudioNormalize', inputs: { target: 'voice' } },
+    });
+    expect(normalized.map((t) => t.label)).toEqual(['viewer.useKeepVoice', 'viewer.useChangeVoice', 'viewer.useVoice']);
+  });
+
+  it('offers to isolate the voice of any other clip, or to normalize its volume', () => {
+    const [isolate, normalize] = nextStepTargets(
+      image({ isVideo: true, root: 'input', subfolder: 'komfy-video', filename: 'c.mov' }),
+      null,
+    ).slice(-2);
+    expect(isolate).toEqual({ manifestId: 'voice-isolate', label: 'viewer.useIsolate', values: { clip: 'komfy-video/c.mov' } });
+    expect(normalize).toEqual({ manifestId: 'audio-normalize', label: 'viewer.useNormalize', values: { clip: 'komfy-video/c.mov' } });
   });
 
   it('carries prompt, LoRA and seed of an LTX clip to the upscales', () => {

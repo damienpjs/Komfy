@@ -7,7 +7,10 @@
  * voice to the talking video as its voice, or back to the voice workflow as
  * the tone clip of the next line (same voice: no conversion needed) or as
  * the clip to convert into another voice. A voice designed from a
- * description goes back as the recording of a voice to save.
+ * description goes back as the recording of a voice to save. Any other
+ * clip can have its voice isolated from its background or its volume
+ * normalized, and an isolated or normalized voice goes on as a voice to
+ * save, a clip to convert or the voice of a talking video.
  *
  * The item travels as a loader value, not as a file: an output is passed
  * annotated (`sub/x.mp4 [output]`, cf. utils/annotated), which LoadImage and
@@ -50,6 +53,10 @@ const LTX_NODES = new Set(['KomfyLTX25MLX', 'KomfyLTX25UpscaleMLX']);
 /** A generated voice (an mp4 of the speech): it becomes a talking video. */
 const VOICE_NODES = new Set(['KomfyVoxCPM']);
 
+/** A voice isolated from its background, or normalized (same kind of mp4). */
+const ISOLATE_NODE = 'KomfyVoiceIsolate';
+const CLEANED_NODES = new Set([ISOLATE_NODE, 'KomfyAudioNormalize']);
+
 export function nextStepTargets(image: GalleryImage, recipe: PromptGraph | null): UseInTarget[] {
   const ref = mediaRef(image);
   if (!image.isVideo) {
@@ -67,13 +74,27 @@ export function nextStepTargets(image: GalleryImage, recipe: PromptGraph | null)
   // instruction is added inside the node), so the server skips the Whisper
   // pass and its misheard numbers. Other modes leave a stale hidden line in
   // `text`: Whisper transcribes those.
+  const talk: UseInTarget = { manifestId: 'ltx25-a2v', label: 'viewer.useVoice', values: { voice: ref } };
+  const normalize: UseInTarget = { manifestId: 'audio-normalize', label: 'viewer.useNormalize', values: { clip: ref } };
+  const cleaned = recipe ? Object.values(recipe).filter((n) => CLEANED_NODES.has(n.class_type)) : [];
+  if (cleaned.length > 0) {
+    const keep: FieldValues = { task: VOXCPM_TASK.create, createFrom: VOXCPM_CREATE_RECORDING, sample: ref };
+    const convert: FieldValues = { task: VOXCPM_TASK.convert, source: ref };
+    const targets: UseInTarget[] = [
+      { manifestId: 'voxcpm-voice', label: 'viewer.useKeepVoice', values: keep },
+      { manifestId: 'voxcpm-voice', label: 'viewer.useChangeVoice', values: convert },
+      talk,
+    ];
+    // An isolated voice comes out at -1 dBFS peak, not at a set loudness.
+    if (cleaned.every((n) => n.class_type === ISOLATE_NODE)) targets.push(normalize);
+    return targets;
+  }
   const voiceNode = recipe
     ? Object.values(recipe).find((n) => VOICE_NODES.has(n.class_type))
     : undefined;
   if (voiceNode) {
     const { voice: savedVoice, text: said, task, create_from: createFrom, voice_audio: sample } =
       voiceNode.inputs;
-    const talk: UseInTarget = { manifestId: 'ltx25-a2v', label: 'viewer.useVoice', values: { voice: ref } };
     if (task === 'create') {
       if (createFrom !== 'description') return [talk];
       const keep: FieldValues = {
@@ -120,5 +141,7 @@ export function nextStepTargets(image: GalleryImage, recipe: PromptGraph | null)
   return [
     { manifestId: 'ltx25-upscale', label: 'viewer.useUpscale', values, seeds },
     { manifestId: 'ltx25-cast-upscale', label: 'viewer.useCastUpscale', values: cast, seeds },
+    { manifestId: 'voice-isolate', label: 'viewer.useIsolate', values: { clip: ref } },
+    normalize,
   ];
 }

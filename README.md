@@ -77,6 +77,12 @@ Server side:
     [VoxCPM](https://github.com/OpenBMB/VoxCPM) in its own virtualenv, and
     optionally [CosyVoice](https://github.com/FunAudioLLM/CosyVoice) for
     converting clips and tone clips from another voice, see step 6 below;
+  - Voice isolation (the speech of a clip without its music or background
+    noise) and loudness normalization: the same
+    [`server/komfy-voxcpm`](./server/komfy-voxcpm) package, plus
+    [python-audio-separator](https://github.com/nomadkaraoke/python-audio-separator)
+    and a Mel-Band Roformer model in their own virtualenv for the isolation
+    (normalization needs only ffmpeg), see step 6 below;
 - **Tailscale** connected (see Security).
 
 Development / phone side:
@@ -261,6 +267,24 @@ nothing below assumes a Mac.
    on an M3 Max. Other locations: `KOMFY_VOXCPM_DIR`, `KOMFY_COSYVOICE_DIR`.
    CosyVoice install and details:
    [server/komfy-voxcpm/README.md](./server/komfy-voxcpm/README.md).
+
+   The Voice card also holds **Isolate a voice**, which keeps the speech of
+   a clip (an audio file or the sound of a video, 10 minutes at most) and
+   drops the music or noise behind it, and **Normalize an audio**, which
+   brings a clip to -16, -14 or -23 LUFS with ffmpeg's loudnorm (nothing to
+   install). The isolation runs a Mel-Band Roformer vocals model (about
+   0.9 GB, roughly 0.7x real time on an M3 Max) in its own virtualenv:
+
+   ```bash
+   mkdir -p ~/Documents/voice-isolate && cd ~/Documents/voice-isolate
+   uv venv -p 3.11 .venv
+   uv pip install -p .venv/bin/python "audio-separator[cpu]==0.49.1"
+   .venv/bin/audio-separator --model_file_dir models --download_model_only \
+     -m vocals_mel_band_roformer.ckpt
+   ```
+
+   A sung track stays (a singer is a voice to the model), and so does
+   everyone who speaks. Other location: `KOMFY_ISOLATE_DIR`.
 
 ## App setup (development)
 
@@ -512,7 +536,7 @@ komfy/
 ├── server/supervisor/    # standalone Node service: remote ComfyUI on/off + live console
 ├── server/komfy-ltx-mlx/ # ComfyUI node: LTX 2.5 video through the ltx-2-mlx CLI (Apple Silicon)
 ├── server/komfy-faces/   # ComfyUI node: merges each character's face from its own upscale pass (insightface)
-├── server/komfy-voxcpm/  # ComfyUI node: voice cloning in 30 languages, emotion or tone clip, with VoxCPM2 (own virtualenv)
+├── server/komfy-voxcpm/  # ComfyUI nodes: voice cloning in 30 languages, emotion or tone clip, with VoxCPM2; voice isolation (Mel-Band Roformer) and loudness (ffmpeg); own virtualenvs
 ├── server/komfy-pyav-quiet/ # ComfyUI pack, no nodes: keeps PyAV's log relay off (HEVC decoder/GIL deadlock)
 ├── server/tests/         # pytest on the komfy-* packs, ComfyUI stubbed (no GPU)
 ├── test/                 # Jest helpers and fixtures (WS traffic, app–server contract); unit tests sit in src/**/__tests__/
