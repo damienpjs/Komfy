@@ -19,7 +19,7 @@ themselves (`docs/api-notes.md`) are local working files, not published.
 ## Architecture
 
 <img src="./docs/architecture.png" width="100%"
-     alt="Komfy architecture, C4 container view. On the phone, the Expo app builds graphs from the 18 embedded workflows and keeps its settings and presets in AsyncStorage. Every call crosses the Tailscale tailnet, with no LAN mode and no port forwarding. On the local machine, the app queues graphs on ComfyUI (port 8188, no authentication), which loads the komfy-listing, komfy-ltx-mlx, komfy-faces and komfy-voxcpm custom nodes and reads models and writes outputs on disk. A standalone Node supervisor (port 8189, token) starts, stops and tails ComfyUI.">
+     alt="Komfy architecture, C4 container view. On the phone, the Expo app builds graphs from the 20 embedded workflows and keeps its settings and presets in AsyncStorage. Every call crosses the Tailscale tailnet, with no LAN mode and no port forwarding. On the local machine, the app queues graphs on ComfyUI (port 8188, no authentication), which loads the komfy-listing, komfy-ltx-mlx, komfy-faces and komfy-voxcpm custom nodes and reads models and writes outputs on disk. A standalone Node supervisor (port 8189, token) starts, stops and tails ComfyUI.">
 
 ## Prerequisites
 
@@ -31,6 +31,14 @@ Server side:
   ComfyUI-GGUF) offered next to it in the KREA2 model pickers, as a
   Standard / GGUF switch on text-to-image, Qwen VAE/CLIP, depth-control
   LoRA, AnyPaint outpainting LoRA, Ultralytics detectors, ESRGAN-family upscalers: see each workflow file);
+- **FIBO 2.0** for Quick edit (whole image and zone), from
+  [Comfy-Org/Fibo-2.0](https://huggingface.co/Comfy-Org/Fibo-2.0), about
+  25 GB, natively supported since ComfyUI 0.45.2:
+  `diffusion_models/fibo2_edit_turbo_bf16.safetensors` in
+  `models/diffusion_models/`, `text_encoders/qwen3vl_4b_bf16.safetensors` in
+  `models/text_encoders/` and `vae/flux2-vae.safetensors` in `models/vae/`.
+  Take the bf16 files, not the `int8_convrot` ones (NVIDIA kernels). The
+  weights are under CC BY-NC 4.0: non-commercial use only;
 - **Custom nodes** (the Workflows screen flags any that are missing):
   - [ComfyUI-Impact-Pack](https://github.com/ltdrdata/ComfyUI-Impact-Pack)
     and [Impact-Subpack](https://github.com/ltdrdata/ComfyUI-Impact-Subpack)
@@ -39,7 +47,8 @@ Server side:
   - [ComfyUI_UltimateSDUpscale](https://github.com/ssitu/ComfyUI_UltimateSDUpscale)
     — Upscale;
   - comfyui-krea2edit and [ComfyUI-KJNodes](https://github.com/kijai/ComfyUI-KJNodes)
-    — Edit (KJNodes sizes the output canvas from the source image);
+    for Edit (KJNodes sizes the output canvas from the source image) and
+    Quick edit's zone mode (crop around the zone, paste it back);
   - comfyui-krea2-controlnet and
     [comfyui_controlnet_aux](https://github.com/Fannovel16/comfyui_controlnet_aux)
     — Depth (Depth Anything V2 preprocessor);

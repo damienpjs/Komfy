@@ -51,6 +51,7 @@ export default {
       create: { name: 'Créer une image', description: 'À partir d’un prompt' },
       transform: { name: 'Transformer une image', description: 'Retravailler une image, denoise réglable' },
       edit: { name: 'Éditer par consigne', description: 'Décrire le changement, sans masque' },
+      quickEdit: { name: 'Retouche rapide', description: 'Une consigne ou une zone, même sur une grande photo' },
       depth: { name: 'Guider par la profondeur', description: 'La composition d’une photo, un nouveau contenu' },
       repaint: { name: 'Repeindre une zone', description: 'Peindre puis régénérer, 3 méthodes' },
       detect: { name: 'Détecter & remplacer', description: 'Visages, mains ou personnes, une consigne par zone' },
@@ -71,6 +72,8 @@ export default {
       oneCharacter: 'Solo',
       cast: 'Duo',
       facesOnly: 'Visages',
+      wholeImage: 'Image entière',
+      zone: 'Zone',
     },
   },
   nav: {
@@ -527,6 +530,28 @@ export default {
         "Bande le long du bord de la zone que le modèle redessine pour masquer le raccord, en pixels de travail. 32 est la valeur d'entraînement",
       samplerHint:
         "Garder euler : les samplers SDE (er_sde, dpmpp_sde…) cassent le lien avec le reste de l'image",
+    },
+    fibo2Edit: {
+      name: 'Retouche rapide (FIBO 2)',
+      description: "Une consigne appliquée à toute la photo, résultat d'environ 1 MP",
+      promptPlaceholder: 'ex. remplacer le ciel par un coucher de soleil…',
+      promptHint:
+        "Décrire le changement. La source s'appelle <image_1>, les références suivent dans l'ordre : <image_2>, <image_3>, <image_4>",
+      ref1: 'Référence 1 (<image_2>)',
+      ref2: 'Référence 2 (<image_3>)',
+      ref3: 'Référence 3 (<image_4>)',
+      refHint: 'Facultatif : un objet, une personne ou un style à intégrer. Le désigner dans la consigne par son repère',
+    },
+    fibo2Zone: {
+      name: "Retouche d'une zone (FIBO 2)",
+      description: "Retoucher une zone peinte d'une photo de toute taille, le reste n'est pas modifié",
+      mask: 'Zone à retoucher',
+      maskHint: 'Peindre la partie à changer. Seule cette zone et son bord adouci sont recollés',
+      promptPlaceholder: 'ex. un banc en bois, vide…',
+      promptHint: 'Décrire ce que la zone doit montrer une fois finie',
+      padding: 'Contexte',
+      paddingHint:
+        'Contexte autour de la zone, en pixels de la photo. Plus de contexte aide le modèle à raccorder la scène, au prix du détail dans la zone',
     },
     inpaintDraw: {
       name: 'Inpaint (masque dessiné)',

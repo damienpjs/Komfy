@@ -56,6 +56,17 @@ export const CATALOG: CatalogSection[] = [
       single('create', 'krea2-text2img', 't2i', 'KREA 2'),
       single('transform', 'krea2-img2img', 'i2i', 'KREA 2'),
       single('edit', 'krea2-edit', 'edit', 'KREA 2'),
+      {
+        key: 'quickEdit',
+        name: 'catalog.entries.quickEdit.name',
+        description: 'catalog.entries.quickEdit.description',
+        icon: 'edit',
+        engine: 'FIBO 2',
+        members: [
+          { manifestId: 'fibo2-edit', mode: 'catalog.modes.wholeImage', icon: 'edit' },
+          { manifestId: 'fibo2-zone', mode: 'catalog.modes.zone', icon: 'repaint' },
+        ],
+      },
       single('depth', 'krea2-depth', 'depth', 'KREA 2'),
     ],
   },
