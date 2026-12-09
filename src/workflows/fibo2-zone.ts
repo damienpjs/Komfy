@@ -32,6 +32,14 @@
  * fine detail around the zone the rectangle is slightly softer; for a sky
  * or a plain background nothing shows.
  *
+ * What the zone is for: the grey is all a mask does in Bria's pipeline
+ * (no latent blending, no paste-back there), so the model no longer sees
+ * what was under it. The zone suits adding or replacing something; a
+ * change to something already there (a color, a pose, a gaze) belongs to
+ * the whole-image edit. The prompt stays an edit instruction, as in Bria's
+ * masked example ("Add a red balloon floating in the sky"), hence the
+ * form's hint.
+ *
  * Settings not to "fix":
  *  - max_crop_resolution must stay at least the long side of the photos,
  *    or the node caps the crop and cuts the zone (8192 covers a 48 MP
