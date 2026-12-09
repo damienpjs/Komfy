@@ -163,8 +163,8 @@ function patchedInputKeys(manifest: WorkflowManifest): Set<string> {
 
 /**
  * Allowed values when the spec is a non-empty enum, null otherwise.
- * Empty enums give no signal (lazily populated lists, cf. api-notes
- * OllamaConnectivityV2.model) and must never flag a value.
+ * Empty enums give no signal (lists a custom node fills lazily) and must
+ * never flag a value.
  */
 function enumValues(spec: NodeInputSpec | undefined): unknown[] | null {
   if (!spec) return null;

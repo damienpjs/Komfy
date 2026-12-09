@@ -33,9 +33,6 @@ export type WorkflowIconKey =
   | 'a2v'
   | 'flf'
   | 'voice'
-  | 'prompt'
-  | 'idea2prompt'
-  | 'img2prompt'
   | 'graph';
 
 const ICON_KEYS: WorkflowIconKey[] = [
@@ -43,7 +40,6 @@ const ICON_KEYS: WorkflowIconKey[] = [
   'inpaint', 'detect', 'outpaint', 'upscale', 'videoUpscale', 'castUpscale',
   'faceComposite', 'video', 't2v', 'i2v',
   'a2v', 'flf', 'voice',
-  'prompt', 'idea2prompt', 'img2prompt',
 ];
 
 const KEYS = new Set<string>(ICON_KEYS);
@@ -75,7 +71,6 @@ export function WorkflowIcon({ name, color, knockout = 'transparent', size = 30 
 
   // Input / output glyphs of the conversion icons (11 pt boxes).
   const textLeft = <Path d="M1 12.5h11M1 16h11M1 19.5h7" {...s} />;
-  const textRight = <Path d="M20 12.5h11M20 16h11M20 19.5h7" {...s} />;
   const imageLeft = (
     <>
       <Rect x={1} y={10.5} width={11} height={11} rx={2.3} {...s} />
@@ -292,26 +287,6 @@ export function WorkflowIcon({ name, color, knockout = 'transparent', size = 30 
           <Circle cx={19.6} cy={16} r={1.1} {...solid} />
         </>
       );
-      break;
-    case 'prompt':
-      body = (
-        <>
-          <Path d="M4 10h13M4 16h21M4 22h16" {...s} />
-          <Path d="M25.5 3.5l1 2.9 2.9 1-2.9 1-1 2.9-1-2.9-2.9-1 2.9-1z" {...solid} />
-        </>
-      );
-      break;
-    case 'idea2prompt':
-      body = (
-        <>
-          <Path d="M4.4 18a4.1 4.1 0 1 1 4.2 0c-.5.4-.7.9-.7 1.4H5.1c0-.5-.2-1-.7-1.4zM5.3 21.5h2.4" {...s} />
-          {arrow}
-          {textRight}
-        </>
-      );
-      break;
-    case 'img2prompt':
-      body = <>{imageLeft}{arrow}{textRight}</>;
       break;
     case 'graph':
     default:

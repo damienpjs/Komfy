@@ -66,8 +66,7 @@ export function effectiveDimensions(v: DimensionsValue): {
 }
 
 /**
- * 31-bit seed — well within the KSampler range, and under the 2^31 max of
- * OllamaOptionsV2 (the most restrictive of the embedded seeded nodes).
+ * 31-bit seed, well within the KSampler range.
  */
 export function randomSeed(): number {
   return Math.floor(Math.random() * 0x7fffffff);
@@ -943,7 +942,7 @@ export function patchGraph(
     }
   }
 
-  // Text-result workflow: no SaveImage, nothing to prefix.
+  // No SaveImage, nothing to prefix.
   if (manifest.saveNodeId != null) {
     const outputDir = sanitizeOutputDir(
       options?.outputDir ?? DEFAULT_OUTPUT_DIR,

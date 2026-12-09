@@ -14,23 +14,10 @@ export default {
     copy: 'Copier',
     loading: 'Chargement…',
     retry: 'Réessayer',
-    pin: 'Épingler',
-    unpin: 'Détacher',
     justNow: "à l'instant",
     minutesAgo: 'il y a {{count}} min',
     hoursAgo: 'il y a {{count}} h',
     daysAgo: 'il y a {{count}} j',
-  },
-  textResult: {
-    copied: 'Prompt copié ✓',
-    analyzing: 'Gemma-4 analyse…',
-    pendingHint:
-      'Quelques secondes en général. Le job est visible dans la Queue.',
-    serverError: 'Serveur injoignable : {{message}}',
-    failed:
-      "✗ Le job a échoué. Si Ollama n'est pas lancé sur le serveur, le démarrer puis relancer le workflow (détail dans l'accueil ou le journal WS).",
-    usePrompt: 'Utiliser comme prompt',
-    library: 'Prompts sauvegardés',
   },
   tabs: {
     create: 'Créer',
@@ -59,7 +46,6 @@ export default {
       zones: 'Zones',
       frame: 'Cadre et résolution',
       video: 'Vidéo',
-      text: 'Texte',
     },
     entries: {
       create: { name: 'Créer une image', description: 'À partir d’un prompt' },
@@ -73,7 +59,6 @@ export default {
       video: { name: 'Vidéo', description: 'Depuis un texte, une image, une voix, ou un début et une fin' },
       voice: { name: 'Générer une voix', description: 'Une réplique dans une voix clonée, un extrait redit dans une autre voix, ou une nouvelle voix' },
       videoUpscale: { name: 'Agrandir une vidéo', description: 'x2 plus net, mouvement, lèvres et voix conservés, un LoRA par personnage' },
-      prompt: { name: 'Écrire un prompt', description: 'Depuis une idée ou une image' },
     },
     modes: {
       context: 'En contexte',
@@ -83,20 +68,13 @@ export default {
       fromImage: 'Image',
       firstLast: 'Images clés',
       fromVoice: 'Voix',
-      fromIdea: 'Idée',
       oneCharacter: 'Solo',
       cast: 'Duo',
       facesOnly: 'Visages',
     },
   },
-  library: {
-    images: 'Images',
-    prompts: 'Prompts',
-  },
   nav: {
     workflow: 'Workflow',
-    textResult: 'Prompt généré',
-    prompts: 'Prompts sauvegardés',
     wsLog: 'Journal WS',
     console: 'Console',
     back: 'Retour',
@@ -179,7 +157,6 @@ export default {
       negativePlaceholder: 'flou, doigts en trop, filigrane…',
       negativeHint:
         'Pris en compte seulement si CFG > 1 (ignoré par les modèles Turbo)',
-      needsOllama: 'Nécessite Ollama lancé sur le serveur',
     },
     modelSource: {
       hint: 'N’importe quel checkpoint (autonome), ou un modèle de diffusion avec son propre encodeur CLIP et son VAE',
@@ -550,29 +527,6 @@ export default {
         "Bande le long du bord de la zone que le modèle redessine pour masquer le raccord, en pixels de travail. 32 est la valeur d'entraînement",
       samplerHint:
         "Garder euler : les samplers SDE (er_sde, dpmpp_sde…) cassent le lien avec le reste de l'image",
-    },
-    t2p: {
-      name: 'Texte → Prompt',
-      description:
-        'Gemma-4 développe une idée brute en prompt complet (KREA2, SDXL, Pony…). Résultat texte',
-      idea: 'Idée',
-      ideaPlaceholder: 'ex. un chat noir cyberpunk sous la pluie…',
-      seedHint: 'Re-tirer le seed donne une variante différente',
-    },
-    i2p: {
-      name: 'Image → Prompt',
-      description:
-        'Gemma-4 décrit l’image en prompt (KREA2, SDXL, Pony…). Résultat texte',
-      image: 'Image à décrire',
-      instruction: 'Consigne (optionnelle)',
-      instructionPlaceholder: 'ex. insister sur la lumière et l’ambiance…',
-      instructionHint:
-        'Oriente la description de Gemma-4 sans remplacer l’analyse de l’image',
-      seedHint: 'Re-tirer le seed donne une description différente',
-    },
-    style: {
-      label: 'Style de prompt',
-      hint: 'Conventions du modèle pour lequel le prompt est écrit',
     },
     inpaintDraw: {
       name: 'Inpaint (masque dessiné)',
@@ -1016,20 +970,6 @@ export default {
     collapse: 'Réduire',
     showAll: 'Afficher tout',
     placeholder: 'Toucher « Modifier » pour saisir',
-    library: 'Bibliothèque',
-  },
-  prompts: {
-    useInTitle: 'Utiliser dans…',
-    useInHint: 'Ouvre le workflow avec ce prompt déjà rempli.',
-    search: 'Rechercher un prompt…',
-    empty: 'Aucun prompt sauvegardé',
-    emptyHint:
-      'Les prompts générés par Image → Prompt arrivent ici tout seuls, et y restent.',
-    noMatch: 'Aucun prompt ne correspond à cette recherche',
-    use: 'Utiliser ce prompt',
-    more: 'Plus d’actions',
-    applied: 'Prompt appliqué ✓',
-    pending: 'Génération en cours…',
   },
   presets: {
     saveShort: 'Enregistrer',
@@ -1243,9 +1183,6 @@ export default {
     refusedBody: 'L\'adresse répond mais pas ComfyUI : il est arrêté, ou écoute sur une autre adresse ou un autre port. Vérifier l\'URL dans Réglages.',
     httpTitle: 'ComfyUI répond par une erreur',
     httpBody: 'HTTP {{status}} sur /queue. Sa console dit en général pourquoi.',
-    offlineSection: 'Utilisable hors ligne',
-    prompts: 'Bibliothèque de prompts',
-    promptsSub: 'prompts enregistrés et générés',
     turnOnA11y: 'Allumer ComfyUI',
   },
   supervisor: {

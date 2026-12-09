@@ -516,7 +516,7 @@ function matchVariant(
   graph: PromptGraph,
   forced: Map<string, number>,
 ): { values: FieldValues; sourceSeeds: SourceSeeds } | null {
-  // Text-result workflow: no image (hence no PNG to remix).
+  // No save node: no image produced, hence no PNG to remix.
   if (manifest.saveNodeId == null) return null;
   // Entry point: the output node (same class_type as saveNodeId).
   const saveType = graph[manifest.saveNodeId]?.class_type;

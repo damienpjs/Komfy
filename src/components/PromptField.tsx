@@ -32,12 +32,6 @@ interface PromptFieldProps {
   value: string;
   placeholder?: string;
   onChange: (text: string) => void;
-  /**
-   * Opens the saved-prompts library. Only passed for fields a generated
-   * prompt makes sense in (the positive prompt) — omitted elsewhere, which
-   * hides the button.
-   */
-  onPickSaved?: () => void;
 }
 
 /** Number of lines shown when collapsed. */
@@ -48,7 +42,6 @@ export function PromptField({
   value,
   placeholder,
   onChange,
-  onPickSaved,
 }: PromptFieldProps) {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -100,23 +93,6 @@ export function PromptField({
   return (
     <View>
       <View style={styles.actions}>
-        {!!onPickSaved && (
-          <Pressable
-            onPress={onPickSaved}
-            hitSlop={8}
-            style={({ pressed }) => [
-              styles.actionBtn,
-              pressed && { backgroundColor: colors.surfacePressed },
-            ]}
-          >
-            <Ionicons
-              name="bookmark-outline"
-              size={15}
-              color={colors.textMuted}
-            />
-            <Text style={styles.actionLabel}>{t('prompt.library')}</Text>
-          </Pressable>
-        )}
         {hasValue && (
           <Pressable
             onPress={copy}

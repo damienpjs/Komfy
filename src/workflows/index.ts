@@ -8,7 +8,6 @@ import { krea2DetectReplace } from './krea2-detect-replace';
 import { krea2DrawReplace } from './krea2-draw-replace';
 import { krea2Edit } from './krea2-edit';
 import { krea2Img2Img } from './krea2-img2img';
-import { krea2Img2Prompt } from './krea2-img2prompt';
 import { krea2Outpaint } from './krea2-outpaint';
 import { krea2Text2Img } from './krea2-text2img';
 import { krea2Upscale } from './krea2-upscale';
@@ -18,7 +17,6 @@ import { ltx25Flf } from './ltx25-flf';
 import { ltx25I2v } from './ltx25-i2v';
 import { ltx25T2v } from './ltx25-t2v';
 import { ltx25Upscale } from './ltx25-upscale';
-import { text2Prompt } from './text2prompt';
 import { voxcpmVoice } from './voxcpm-voice';
 import type { WorkflowManifest } from './types';
 
@@ -36,8 +34,6 @@ export const workflows: WorkflowManifest[] = [
   faceComposite,
   krea2Upscale,
   krea2Depth,
-  krea2Img2Prompt,
-  text2Prompt,
   inpaintDraw,
   krea2DetectReplace,
   krea2DrawReplace,

@@ -101,8 +101,8 @@ export type HistoryResponse = Record<string, HistoryEntry>;
  * `["INT", {default: 5, …}]`, `["STRING", {…}]`, or an enum whose first
  * element is the array of allowed values — installed model files surface as
  * these enums (`unet_name`, `model_name`…). ⚠️ An enum can be empty yet
- * valid at runtime (OllamaConnectivityV2.model: list populated lazily by
- * the front-end) — never flag a value against an empty enum.
+ * valid at runtime (a list a custom node fills lazily): never flag a value
+ * against an empty enum.
  */
 export type NodeInputSpec = [string | unknown[], Record<string, unknown>?];
 

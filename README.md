@@ -6,7 +6,7 @@ gallery, remix an image from its recipe. UI in English and French
 (selector in Settings).
 
 > Personal project: the embedded workflows are tailored to a specific
-> setup (KREA2 models, LTX 2.5 video, Impact Pack detectors, local Ollama). The code
+> setup (KREA2 models, LTX 2.5 video, Impact Pack detectors). The code
 > (API client, graph patching, remix, gallery) is generic and reusable
 > for other workflows.
 
@@ -19,7 +19,7 @@ themselves (`docs/api-notes.md`) are local working files, not published.
 ## Architecture
 
 <img src="./docs/architecture.png" width="100%"
-     alt="Komfy architecture, C4 container view. On the phone, the Expo app builds graphs from the 20 embedded workflows and keeps its settings, presets and generated prompts in AsyncStorage. Every call crosses the Tailscale tailnet, with no LAN mode and no port forwarding. On the local machine, the app queues graphs on ComfyUI (port 8188, no authentication), which loads the komfy-listing, komfy-ltx-mlx, komfy-faces and komfy-voxcpm custom nodes and reads models and writes outputs on disk. A standalone Node supervisor (port 8189, token) starts, stops and tails ComfyUI. Ollama stays on 127.0.0.1 for the prompt workflows.">
+     alt="Komfy architecture, C4 container view. On the phone, the Expo app builds graphs from the 18 embedded workflows and keeps its settings and presets in AsyncStorage. Every call crosses the Tailscale tailnet, with no LAN mode and no port forwarding. On the local machine, the app queues graphs on ComfyUI (port 8188, no authentication), which loads the komfy-listing, komfy-ltx-mlx, komfy-faces and komfy-voxcpm custom nodes and reads models and writes outputs on disk. A standalone Node supervisor (port 8189, token) starts, stops and tails ComfyUI.">
 
 ## Prerequisites
 
@@ -36,9 +36,6 @@ Server side:
     and [Impact-Subpack](https://github.com/ltdrdata/ComfyUI-Impact-Subpack)
     — Detect & Replace, Draw & Replace and Inpaint (detection,
     MaskToSEGS, DetailerForEach, mask blur);
-  - [comfyui-ollama](https://github.com/stavsap/comfyui-ollama) and
-    [ComfyUI-Custom-Scripts](https://github.com/pythongosssss/ComfyUI-Custom-Scripts)
-    — "→ Prompt" workflows;
   - [ComfyUI_UltimateSDUpscale](https://github.com/ssitu/ComfyUI_UltimateSDUpscale)
     — Upscale;
   - comfyui-krea2edit and [ComfyUI-KJNodes](https://github.com/kijai/ComfyUI-KJNodes)
@@ -70,10 +67,6 @@ Server side:
     [VoxCPM](https://github.com/OpenBMB/VoxCPM) in its own virtualenv, and
     optionally [CosyVoice](https://github.com/FunAudioLLM/CosyVoice) for
     converting clips and tone clips from another voice, see step 6 below;
-- **Ollama** running locally (`127.0.0.1:11434`, never exposed on the
-  tailnet) with a vision model tagged `gemma4-vision:latest` — only for the
-  "→ Prompt" workflows. Any Gemma-class vision model works; alias yours
-  with `ollama cp <your-model> gemma4-vision:latest`;
 - **Tailscale** connected (see Security).
 
 Development / phone side:
@@ -481,13 +474,13 @@ project.
 
 ```
 komfy/
-├── src/app/              # screens (Expo Router): (tabs)/queue·workflows·library·settings, workflow/[id]·text-result, prompts, ws-log, comfy-console
+├── src/app/              # screens (Expo Router): (tabs)/queue·workflows·library·settings, workflow/[id], ws-log, comfy-console
 ├── src/api/              # client.ts, supervisor.ts, ws.ts (WebSocket), types.ts, queryClient.ts
 ├── src/i18n/             # i18next setup + en/fr dictionaries (default: English)
 ├── src/workflows/        # manifests + frozen API graphs, patch.ts, match.ts (remix), requeue.ts, requirements.ts (availability)
 ├── src/components/       # UI (queue cards, pickers, viewer, MaskEditor, OutpaintEditor, ZonesField, SetupWizard, ServerPowerCard, PairingScanner…)
-├── src/store/            # Zustand: settings, connection, supervisor, execution, toast, output/field/batch prefs, generatedPrompts (phone-local prompt library) + presets (named per-workflow form presets, phone-local)
-├── src/hooks/            # useQueue, useGallery, useLoras, useRemix, useHealthCheck, useSupervisor(+Logs), useAvailability, usePendingPrompts
+├── src/store/            # Zustand: settings, connection, supervisor, execution, toast, output/field/batch prefs + presets (named per-workflow form presets, phone-local)
+├── src/hooks/            # useQueue, useGallery, useLoras, useRemix, useHealthCheck, useSupervisor(+Logs), useAvailability
 ├── src/utils/            # pathTree (explorer), pngMetadata (tEXt chunks), pairing (QR/deep-link setup code), maskRaster + png (JS mask rasterizer/PNG encoder), describeJob, saveToPhotos…
 ├── src/theme/tokens.ts   # style guide — no hardcoded styles elsewhere
 ├── server/komfy-listing/ # ComfyUI extension (recursive output+input listing, trash)

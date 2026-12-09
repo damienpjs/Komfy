@@ -9,7 +9,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Alert,
@@ -49,10 +49,8 @@ import type { ZoneDragScroller } from '../../components/ZonesField';
 import { useBatchPrefs } from '../../store/batchPrefs';
 import { useCatalogPrefs } from '../../store/catalogPrefs';
 import { useFieldPrefs } from '../../store/fieldPrefs';
-import { useGeneratedPrompts } from '../../store/generatedPrompts';
 import { useOutputPrefs } from '../../store/outputPrefs';
 import { type Preset, sameName, usePresets } from '../../store/presets';
-import { usePromptPick } from '../../store/promptPick';
 import { useSettings } from '../../store/settings';
 import { useToast } from '../../store/toast';
 import {
@@ -105,13 +103,6 @@ import type {
 } from '../../workflows/types';
 
 
-
-/**
- * Positive-prompt field key — the one a saved prompt can be dropped into
- * ('negative' never is); the instruction fields ('consigne', 'idee') are not
- * targets.
- */
-const PROMPT_FIELD_KEY = 'prompt';
 
 const NAMED_RATIOS: [number, string][] = [
   [1, '1:1'],
@@ -368,18 +359,6 @@ export default function WorkflowLaunchScreen() {
     }
   }, [seeds]);
 
-  // Prompt picked in the library: this screen stayed mounted underneath it,
-  // so the pick lands here on the way back. Merged into the one field it was
-  // opened for — the rest of the form is left alone — then consumed.
-  const picked = usePromptPick((s) => s.text);
-  const pickedField = usePromptPick((s) => s.fieldKey);
-  useEffect(() => {
-    if (picked == null || pickedField == null) return;
-    usePromptPick.getState().clear();
-    if (!manifest?.fields.some((f) => f.key === pickedField)) return;
-    setValues((cur) => ({ ...cur, [pickedField]: picked }));
-    showToast(t('prompts.applied'));
-  }, [picked, pickedField, manifest, showToast, t]);
   // Image count: global persisted memory (AsyncStorage), recalled everywhere.
   const batchCount = useBatchPrefs((s) => s.count);
   const setBatchPref = useBatchPrefs((s) => s.setCount);
@@ -396,10 +375,6 @@ export default function WorkflowLaunchScreen() {
       </View>
     );
   }
-
-  // Text-result workflow: a single job, no batch or destination, and the
-  // result screen replaces the redirect to the Queue.
-  const isTextResult = manifest.textNodeId != null;
 
   // Advanced fields render last, behind a toggle; a validation error in one
   // of them unfolds the section, or the error would stay out of sight.
@@ -502,32 +477,6 @@ export default function WorkflowLaunchScreen() {
     setSubmitting(true);
     try {
       const client = createClient(serverUrl);
-
-      if (isTextResult) {
-        const graph = patchGraph(manifest, values);
-        const res = await client.postPrompt(graph, clientId);
-        const rejected = await rejectPartial(client, res, manifest.textNodeId);
-        if (rejected) throw new Error(partialMessage(rejected));
-        // File the job before it has produced anything: leaving the result
-        // screen mid-generation then loses nothing — the WS (or the library's
-        // catch-up) fills the text in later.
-        useGeneratedPrompts.getState().record({
-          text: null,
-          workflowId: manifest.id,
-          promptId: res.prompt_id,
-          nodeId: manifest.textNodeId!,
-        });
-        useCatalogPrefs.getState().markLaunched(manifest.id);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        router.replace(
-          `/workflow/text-result?promptId=${encodeURIComponent(
-            res.prompt_id,
-          )}&nodeId=${encodeURIComponent(
-            manifest.textNodeId!,
-          )}&workflowId=${encodeURIComponent(manifest.id)}` as Href,
-        );
-        return;
-      }
 
       let firstNumber: number | null = null;
       for (let i = 0; i < batchCount; i++) {
@@ -823,16 +772,6 @@ export default function WorkflowLaunchScreen() {
                 value={String(values[field.key] ?? '')}
                 onChange={(text) => setValue(field.key, text)}
                 placeholder={field.placeholder ? t(field.placeholder) : undefined}
-                onPickSaved={
-                  field.key === PROMPT_FIELD_KEY
-                    ? () =>
-                        router.push(
-                          `/prompts?pick=${encodeURIComponent(
-                            field.key,
-                          )}` as Href,
-                        )
-                    : undefined
-                }
               />
             )}
 
@@ -1179,17 +1118,13 @@ export default function WorkflowLaunchScreen() {
       </ScrollView>
 
       <LaunchBar
-        batch={
-          isTextResult
-            ? undefined
-            : {
-                count: batchCount,
-                output: manifest.output ?? 'image',
-                onCountPress: () => setCountSheetOpen(true),
-                destination: `${outputDir === '' ? 'output' : outputDir}/`,
-                onDestinationPress: () => setDirPickerOpen(true),
-              }
-        }
+        batch={{
+          count: batchCount,
+          output: manifest.output ?? 'image',
+          onCountPress: () => setCountSheetOpen(true),
+          destination: `${outputDir === '' ? 'output' : outputDir}/`,
+          onDestinationPress: () => setDirPickerOpen(true),
+        }}
         submitting={submitting}
         onLaunch={launch}
         preflight={preflight}

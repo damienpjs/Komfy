@@ -33,9 +33,7 @@ Field kinds & manifest contract: [src/workflows/types.ts](../../../src/workflows
    - `name` / `description` → **i18n keys** under `wf.<shortId>.*`
      (e.g. `wf.t2i.name`), never literal English.
    - `saveNodeId`: the `SaveImage` node whose `filename_prefix` is set at
-     launch (use `komfy/<id>` as the prefix in the graph). **Omit it** for a
-     text-result workflow and instead set `textNodeId` (the `ShowText|pysssss`
-     node) — that switches the screen to the result view (no batch/destination).
+     launch (use `komfy/<id>` as the prefix in the graph).
    - `fields`: one per user-editable input. Pick the kind from
      [types.ts](../../../src/workflows/types.ts):
      `text` · `number` · `seed` · `select` · `dimensions` · `image` ·
@@ -66,7 +64,7 @@ Field kinds & manifest contract: [src/workflows/types.ts](../../../src/workflows
    curl -s "http://$(tailscale ip -4):8188/object_info/UNETLoader" | python3 -m json.tool
    ```
 
-   Check custom-node classes too (Impact Pack, comfyui-ollama, Custom-Scripts).
+   Check custom-node classes too (Impact Pack, KJNodes, the `server/` nodes).
 
 6. **Typecheck and test** — `npm run typecheck`, `npm run lint`, `npm test`.
    The new manifest joins the per-workflow suite on its own

@@ -752,7 +752,6 @@ export interface WorkflowManifest {
   fields: WorkflowField[];
   /**
    * SaveImage node whose filename_prefix is set at launch.
-   * Absent for text-result workflows (no image produced).
    */
   saveNodeId?: string;
   /**
@@ -763,12 +762,6 @@ export interface WorkflowManifest {
    * Nodes dropped by a select's bypass are skipped.
    */
   auxSaveNodeIds?: string[];
-  /**
-   * Text-result workflow: output node (e.g. ShowText|pysssss) whose text
-   * surfaces in /history outputs. Its presence switches the launch screen
-   * to the result screen (no batch, no destination).
-   */
-  textNodeId?: string;
 }
 
 /** Values entered in the form, by field.key. */

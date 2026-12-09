@@ -310,12 +310,9 @@ describe('patchGraph', () => {
     expect(() => patchGraph(missing, {})).toThrow('Node nope missing from the graph');
   });
 
-  it('keeps the frozen folder of a text-result workflow and of auxiliary sinks', () => {
+  it('keeps the bare workflow prefix when the output folder is the root', () => {
     const cast = getWorkflow('ltx25-cast-upscale')!;
     const out = patchGraph(cast, filledValues(cast), { outputDir: '' });
     expect(out[cast.saveNodeId!].inputs.filename_prefix).toBe(cast.id);
-    const prompt = getWorkflow('text2prompt')!;
-    expect(prompt.saveNodeId).toBeUndefined();
-    expect(() => patchGraph(prompt, filledValues(prompt))).not.toThrow();
   });
 });

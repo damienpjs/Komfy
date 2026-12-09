@@ -9,7 +9,6 @@ import { useEffect, useRef } from 'react';
 import { notifyJobDone, notifyJobFailed } from '../notifications';
 import { useConnection } from '../store/connection';
 import { useExecution } from '../store/execution';
-import { useGeneratedPrompts } from '../store/generatedPrompts';
 import { useSettings } from '../store/settings';
 import { parsePreviewFrame } from '../utils/wsPreview';
 import { createClient } from './client';
@@ -30,32 +29,6 @@ const RECONNECT_MAX_MS = 15000;
 
 /** Files produced per prompt (`executed` messages), for the notification. */
 const outputsByPrompt = new Map<string, string[]>();
-
-/**
- * Text surfaced by an output node (ShowText|pysssss → ui.text), joined the
- * same way the result screen joins /history's `outputs[node].text`.
- *
- * ⚠️ Unconfirmed shape: docs/api-notes.md records an `executed` message for
- * a SaveImage node only (`output.images`), never for a text node. ComfyUI
- * puts the node's `ui` dict in both `executed.output` and /history's
- * `outputs`, so `output.text` should hold — but it is a deduction, hence the
- * strict narrowing below. If it is wrong this returns null, the WS simply
- * resolves nothing, and the library's catch-up still fills the prompt in
- * from /history (verified — the result screen reads it that way): slower,
- * never wrong. Worth capturing a real message to settle it.
- */
-function textOutput(output: Record<string, unknown> | null | undefined): string | null {
-  // ComfyUI sends `executed` with `output: null` for some nodes (utility/audio
-  // nodes, e.g. easy cleanGpuUsed in the LTX graph) — the type says otherwise.
-  if (output == null) return null;
-  const lines = output.text;
-  if (!Array.isArray(lines)) return null;
-  const joined = lines
-    .filter((l): l is string => typeof l === 'string')
-    .join('\n')
-    .trim();
-  return joined.length > 0 ? joined : null;
-}
 
 function summarize(msg: ComfyWsMessage): string {
   switch (msg.type) {
@@ -169,16 +142,6 @@ export function useComfyWs(onMessage?: (msg: ComfyWsMessage) => void) {
           queryClient.invalidateQueries({ queryKey: ['files'] });
           queryClient.invalidateQueries({ queryKey: ['history'] });
           queryClient.invalidateQueries({ queryKey: ['outputFiles'] });
-        }
-        // A text workflow just produced its prompt: bank it the moment it
-        // exists, without waiting for anyone to open the result screen. The
-        // server's /history is wiped on restart; the phone-side library is
-        // not. `resolve` ignores jobs the library doesn't know (image jobs).
-        if (msg.type === 'executed') {
-          const text = textOutput(msg.data.output);
-          if (text) {
-            useGeneratedPrompts.getState().resolve(msg.data.prompt_id, text);
-          }
         }
         // Local "job finished" notification (when the app is not active).
         if (msg.type === 'executed' && msg.data.output?.images?.length) {
