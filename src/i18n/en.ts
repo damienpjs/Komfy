@@ -546,12 +546,7 @@ export default {
       ref2: 'Reference 2 (<image_3>)',
       ref3: 'Reference 3 (<image_4>)',
       sizeNotice:
-        'By default the result is about 1 MP: a large photo comes back smaller. To retouch part of a large photo at full resolution, use the Zone mode.',
-      outputSize: 'Output size',
-      outputSizeHint:
-        "Training: about 1 MP, the size FIBO was trained at, best quality. Source: the photo's own size, no crop, but slower and less reliable above 1 MP. Keep it for photos close to 1 MP; for a large photo, use the Zone mode",
-      outputSizeTrained: 'Training (about 1 MP)',
-      outputSizeSource: 'Source',
+        'The result is about 1 MP: a large photo comes back smaller. To retouch part of a large photo at full resolution, use the Zone mode.',
       refHint: 'Optional: an object, a person or a style to bring in. Name it in the instruction by its tag',
     },
     fibo2Zone: {

@@ -17,16 +17,7 @@
  *  8 TextEncodeFibo2: the instruction, the images as reference latents of
  *    both conditionings, and an empty latent at the result's size;
  *  9 KSampler (Turbo: 4 steps, CFG 1, euler/simple) → 10 VAEDecode →
- *  11 SaveImage;
- *  12 GetImageSize of the source: wired into 8's width/height by the
- *    "Source" output size, dropped at launch by the default one.
- *
- * Output size (advanced): "Training" leaves width/height at 0, so the node
- * picks Bria's trained size for the ratio (multiples of 16 within 10% of
- * 1 MP, least cropping: a 1024x1536 photo comes back 832x1248). "Source"
- * renders at the photo's own size, no crop: off the trained resolution, so
- * quality may drift, and the attention cost grows with the square of the
- * pixel count (1.57 MP is about 2.3 times 1 MP).
+ *  11 SaveImage.
  *
  * No negative prompt field: it has no effect at CFG 1.
  *
@@ -159,11 +150,6 @@ const graph: PromptGraph = {
     inputs: { images: ['10', 0], filename_prefix: 'komfy/fibo2-edit' },
     _meta: { title: 'Save Image' },
   },
-  '12': {
-    class_type: 'GetImageSize',
-    inputs: { image: ['4', 0] },
-    _meta: { title: 'Source size (Source output size only)' },
-  },
 };
 
 export const fibo2Edit: WorkflowManifest = {
@@ -205,28 +191,5 @@ export const fibo2Edit: WorkflowManifest = {
       }),
     ),
     ...fibo2SamplingFields('9'),
-    {
-      kind: 'select',
-      key: 'outputSize',
-      label: 'wf.fibo2Edit.outputSize',
-      hint: 'wf.fibo2Edit.outputSizeHint',
-      defaultIndex: 0,
-      remember: true,
-      advanced: true,
-      options: [
-        {
-          label: 'wf.fibo2Edit.outputSizeTrained',
-          patches: [],
-          bypassNodes: ['12'],
-        },
-        {
-          label: 'wf.fibo2Edit.outputSizeSource',
-          patches: [
-            { target: { nodeId: '8', input: 'width' }, value: ['12', 0] },
-            { target: { nodeId: '8', input: 'height' }, value: ['12', 1] },
-          ],
-        },
-      ],
-    },
   ],
 };
