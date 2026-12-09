@@ -6,9 +6,10 @@ gallery, remix an image from its recipe. UI in English and French
 (selector in Settings).
 
 > Personal project: the embedded workflows are tailored to a specific
-> setup (KREA2 models, LTX 2.5 video, Impact Pack detectors). The code
-> (API client, graph patching, remix, gallery) is generic and reusable
-> for other workflows.
+> setup (Krea 2 and FIBO 2.0 for images, Impact Pack detectors, LTX 2.5
+> video through MLX, so Apple Silicon only, VoxCPM2 voice). The code (API
+> client, graph patching, remix, gallery) is generic and reusable for other
+> workflows.
 
 Stack: Expo SDK 54 (React Native + TypeScript), Expo Router, Zustand,
 TanStack Query, i18next. Network: **Tailscale only**. The types in

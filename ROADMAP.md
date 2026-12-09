@@ -9,7 +9,7 @@ Mobile remote (iOS/Android) for the local ComfyUI pipeline (reference machine: M
 
 - **MVP (Sprints 1–5) shipped**, minus the on-device journeys and the first EAS Update publish, still open below.
 - **20 embedded workflows** behind four engine cards on the Create screen: Krea 2, FIBO 2.0 (quick edit), LTX 2.5 and Voice (VoxCPM2). Full list in [Workflow catalogue](#workflow-catalogue).
-- **Post-MVP shipped**: the supervisor (remote on/off, live console, QR pairing), video and voice through out-of-process nodes (`komfy-ltx-mlx`, `komfy-voxcpm`, `komfy-faces`), the two-character video upscale, per-workflow presets, light and dark themes.
+- **Post-MVP shipped**: the supervisor (remote on/off, live console, QR pairing), video and voice through out-of-process nodes (`komfy-ltx-mlx`, `komfy-voxcpm`, `komfy-faces`), the two-character video upscale, per-workflow presets, light and dark themes, CI on every pull request to `develop` (2026-12-07).
 - **Removed**: runtime workflow import and its manifest editor (2026-12-06), workflows are added as code only; prompt writing (`text2prompt`, `krea2-img2prompt`) and the prompt library (2026-12-09). See [Frozen decisions](#frozen-decisions).
 - **Daily install**: native Release build on the iPhone (`npm run native`, free personal team). The Expo Go + EAS Update path is documented but was never configured.
 - **`main` lags behind**: last merge 2026-09-14 (PR #12), 120 commits on `develop` since.
@@ -90,7 +90,7 @@ What we do **not** do (useless here): HTTPS/certificates (the tunnel already enc
 - [x] Launch ComfyUI with `--listen <tailscale-ip>`; verify from the phone (Tailscale active): `http://100.x.y.z:8188/queue` answers. Also verify the port is **not** reachable through the regular LAN IP. (the off-tailnet check is still open, tracked in Sprint 5.)
 - [x] Confirm the output folder path and that `--base-directory` / `--output-directory` points to it (on the maintainer's machine, the iCloud "ComfyUI" volume).
 - [x] Manually test the endpoints in the table above (curl/Postman) and record the real responses in `docs/api-notes.md` — **do not code the client on assumptions**.
-- [ ] Minimal CI: `tsc --noEmit` + ESLint in pre-commit (husky) or a GitHub Action. Still open on 2026-12-06: no `.github/` workflow, no hook, see [Next steps](#next-steps).
+- [x] Minimal CI: `tsc --noEmit` + ESLint in pre-commit (husky) or a GitHub Action. Amended (2026-12-07): a GitHub Action ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml), PR #61) runs on every pull request to `develop`: types, lint, i18n and `expo-doctor`; Jest with the coverage floors and a no-drop gate against the PR base; ruff and pytest on the server packs. No pre-commit hook.
 
 **Deliverable**: empty Expo app building on the phone (Expo Go), `docs/api-notes.md` filled in.
 
@@ -216,10 +216,10 @@ As grouped on the Create screen's engine cards (`src/workflows/catalog.ts`, `ENG
 
 ## Next steps
 
-Proposed order, as of 2026-12-06.
+Proposed order, as of 2026-12-09.
 
 1. **Release `develop` to `main`.** 120 commits since 2026-09-14. Tagging stays with the maintainer.
-2. **Minimal CI** (open since Sprint 0): a GitHub Action running `tsc --noEmit` and `npm run lint` on every PR to `develop`. Then unit tests on the pure modules already importable outside React Native (`patch.ts`, `match.ts`, `utils/maskRaster.ts` + `utils/png.ts`): `patch.ts` and `match.ts` decide what is queued and what remixes, and nothing covers them today.
+2. **Tests for the mask rasterizer.** The CI and the tests on `patch.ts` and `match.ts` shipped on 2026-12-07 (PR #61). `utils/maskRaster.ts` and `utils/png.ts`, which draw and encode every painted mask, still have no tests.
 3. **Expo SDK 54 to current (58).** Two config plugins (`withPodsDeploymentTarget`, `withSceneLifecycle`) patch around the iOS 27 SDK; a recent SDK should make them unnecessary, and it is the prerequisite for the Expo Go path. Risk: Reanimated, expo-video and expo-camera majors to re-check on device.
 4. **On-device pass**, one session for every open check: Sprint 5 full journey (iOS and Android), port 8188 from a non-enrolled device, Sprint 6 pairing journey, outpaint editor gestures. Android has never been run beyond declaring the package and permissions.
 5. **Backlog picks** once the above is green: restore from the trash, relaunch a job from the history, raw graph re-queue.
