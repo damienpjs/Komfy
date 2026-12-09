@@ -5,11 +5,9 @@
  * the packets never reach the machine (on iOS, usually a stuck Tailscale
  * tunnel); a machine that answers with ComfyUI down gets a "Turn on" button,
  * and with ComfyUI frozen (port held, no answer) a "Force restart" one.
- * The rest of the app stays usable: prompts are listed as an offline task.
  */
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
@@ -38,7 +36,6 @@ export function OfflinePanel() {
   const styles = useStyles();
   const { colors } = useTheme();
   const { t } = useTranslation();
-  const router = useRouter();
   const queryClient = useQueryClient();
   const showToast = useToast((s) => s.show);
   const serverUrl = useSettings((s) => s.serverUrl);
@@ -307,30 +304,6 @@ export function OfflinePanel() {
           {t('common.retry')}
         </Text>
       </Pressable>
-
-      <Text style={styles.section}>{t('diag.offlineSection')}</Text>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push('/prompts' as Href)}
-        style={({ pressed }) => [styles.group, styles.row, pressed && styles.rowPressed]}
-      >
-        <Svg width={20} height={20} viewBox="0 0 24 24">
-          <Path
-            d="M6 4h12v16l-6-4-6 4z"
-            stroke={colors.accent}
-            strokeWidth={2}
-            fill="none"
-            strokeLinejoin="round"
-          />
-        </Svg>
-        <View style={styles.rowTexts}>
-          <Text style={styles.rowTitle}>{t('diag.prompts')}</Text>
-          <Text style={styles.rowSub}>{t('diag.promptsSub')}</Text>
-        </View>
-        <Svg width={16} height={16} viewBox="0 0 24 24">
-          <Path d="M9 6l6 6-6 6" stroke={colors.textMuted} strokeWidth={2} fill="none" strokeLinecap="round" />
-        </Svg>
-      </Pressable>
     </View>
   );
 }
@@ -372,9 +345,6 @@ const useStyles = makeStyles((colors) => ({
   rowSeparated: {
     borderTopWidth: 1,
     borderTopColor: colors.border,
-  },
-  rowPressed: {
-    backgroundColor: colors.surfacePressed,
   },
   rowTexts: {
     flex: 1,
@@ -443,13 +413,5 @@ const useStyles = makeStyles((colors) => ({
     color: colors.text,
     fontFamily: typography.uiSemiBold,
     fontSize: typography.sizes.md,
-  },
-  section: {
-    marginTop: spacing.sm,
-    color: colors.textMuted,
-    fontFamily: typography.mono,
-    fontSize: typography.sizes.xs,
-    letterSpacing: 0.7,
-    textTransform: 'uppercase',
   },
 }));

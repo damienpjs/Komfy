@@ -377,14 +377,6 @@ exports[`krea2-img2img patches every field onto its node 1`] = `
 }
 `;
 
-exports[`krea2-img2prompt patches every field onto its node 1`] = `
-{
-  "1.image": "image.png",
-  "3.seed": 123456789,
-  "4.prompt": "consigne from the test",
-}
-`;
-
 exports[`krea2-outpaint patches every field onto its node 1`] = `
 {
   "+ komfy_lora_loras_1": {
@@ -584,13 +576,6 @@ exports[`ltx25-upscale patches every field onto its node 1`] = `
   "1.prompt": "prompt from the test",
   "1.seed": 123456789,
   "2.file": "video.mp4",
-}
-`;
-
-exports[`text2prompt patches every field onto its node 1`] = `
-{
-  "2.seed": 123456789,
-  "3.prompt": "idee from the test",
 }
 `;
 

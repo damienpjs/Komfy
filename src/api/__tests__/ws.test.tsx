@@ -6,10 +6,9 @@ import { queryClient } from '../queryClient';
 import { notifyJobDone, notifyJobFailed } from '../../notifications';
 import { useConnection } from '../../store/connection';
 import { useExecution } from '../../store/execution';
-import { useGeneratedPrompts } from '../../store/generatedPrompts';
 import { useSettings } from '../../store/settings';
 import { FakeWebSocket, installFakeWebSocket } from '../../../test/websocket';
-import { failedJob, KREA_PROMPT, kreaJob, LTX_PROMPT, ltxJob, previewFrame } from '../../../test/fixtures/ws';
+import { failedJob, KREA_PROMPT, kreaJob, ltxJob, previewFrame } from '../../../test/fixtures/ws';
 
 jest.mock('../../notifications', () => ({
   notifyJobDone: jest.fn(() => Promise.resolve()),
@@ -90,17 +89,6 @@ it('reports a failed job', () => {
   failedJob.forEach((msg) => act(() => ws.receive(msg)));
   expect(notifyJobFailed).toHaveBeenCalledWith('KSampler', 'MPS backend out of memory');
   expect(useExecution.getState().lastError).toMatchObject({ promptId: KREA_PROMPT, nodeType: 'KSampler' });
-});
-
-it('banks the text of a prompt workflow as soon as it is produced', () => {
-  const resolve = jest.fn();
-  useGeneratedPrompts.setState({ resolve });
-  const { ws } = connect();
-  act(() => ws.receive({ type: 'executed', data: { node: '5', output: { text: ['a cat', ' on a mat '] }, prompt_id: LTX_PROMPT } }));
-  act(() => ws.receive({ type: 'executed', data: { node: '6', output: null, prompt_id: LTX_PROMPT } }));
-  act(() => ws.receive({ type: 'executed', data: { node: '7', output: { text: [' '] }, prompt_id: LTX_PROMPT } }));
-  expect(resolve).toHaveBeenCalledTimes(1);
-  expect(resolve).toHaveBeenCalledWith(LTX_PROMPT, 'a cat\n on a mat');
 });
 
 it('ignores unknown types and malformed frames, and shows previews', () => {

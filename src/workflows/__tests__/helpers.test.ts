@@ -7,7 +7,6 @@ import { isGgufFile, pickVariantFile, variantOf } from '../modelVariant';
 import { mediaRef, nextStepTargets } from '../nextStep';
 import { isNodeLoras, legacyLoras, parseLoraList, patchNodeLoras, readNodeLoras } from '../nodeLoras';
 import { memoryWarnings } from '../preflight';
-import { promptTargets } from '../promptTargets';
 import { withRandomSeeds } from '../requeue';
 import {
   NO_VOICE,
@@ -36,17 +35,6 @@ describe('catalog', () => {
     expect(iconOf('nope')).toBe('graph');
     expect(CARRIED_KINDS.has('image')).toBe(true);
     expect(CARRIED_KINDS.has('seed')).toBe(false);
-  });
-});
-
-describe('promptTargets', () => {
-  it('offers every workflow with a prompt field, in catalogue order', () => {
-    const targets = promptTargets();
-    const withPrompt = workflows.filter((w) => w.fields.some((f) => f.key === 'prompt')).map((w) => w.id);
-    expect(targets.map((t) => t.manifestId).sort()).toEqual([...withPrompt].sort());
-    const video = targets.find((t) => t.manifestId === 'ltx25-t2v')!;
-    expect(video.mode).toBe('catalog.modes.fromText');
-    expect(targets.find((t) => t.manifestId === 'krea2-text2img')!.mode).toBeUndefined();
   });
 });
 

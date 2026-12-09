@@ -2,7 +2,7 @@
  * The Create catalogue: how the embedded workflows are grouped and named on
  * screen. A UI layer only: manifests, ids, presets, remix and field prefs all
  * stay per manifest. A family gathers several manifests behind one entry
- * (Repaint a zone, Video, Upscale a video, Write a prompt); the launch form
+ * (Repaint a zone, Video, Upscale a video); the launch form
  * of each member shows a mode switch to its siblings.
  */
 
@@ -114,23 +114,6 @@ export const CATALOG: CatalogSection[] = [
           { manifestId: 'ltx25-upscale', mode: 'catalog.modes.oneCharacter', icon: 'videoUpscale' },
           { manifestId: 'ltx25-cast-upscale', mode: 'catalog.modes.cast', icon: 'castUpscale' },
           { manifestId: 'face-composite', mode: 'catalog.modes.facesOnly', icon: 'faceComposite' },
-        ],
-      },
-    ],
-  },
-  {
-    key: 'text',
-    title: 'catalog.sections.text',
-    entries: [
-      {
-        key: 'prompt',
-        name: 'catalog.entries.prompt.name',
-        description: 'catalog.entries.prompt.description',
-        icon: 'prompt',
-        engine: 'GEMMA 4',
-        members: [
-          { manifestId: 'text2prompt', mode: 'catalog.modes.fromIdea', icon: 'idea2prompt' },
-          { manifestId: 'krea2-img2prompt', mode: 'catalog.modes.fromImage', icon: 'img2prompt' },
         ],
       },
     ],

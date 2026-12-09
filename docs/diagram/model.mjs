@@ -19,9 +19,9 @@ export default {
       desc: "Create, Activity, Library, Settings.\nForms built from manifests,\nremix from an image's recipe.",
       meta: "App: Expo SDK 54, React Native 0.81" },
     { kind: "component", x: 84, y: 886, w: 200, h: 140, icon: "si:typescript:#4F8FE0", name: "Workflows",
-      desc: "20 frozen API graphs.\nPatches form values in,\nmatches a recipe back.", meta: "Component: src/workflows" },
+      desc: "18 frozen API graphs.\nPatches form values in,\nmatches a recipe back.", meta: "Component: src/workflows" },
     { kind: "store", x: 304, y: 876, w: 200, h: 150, icon: "glyph:database:#6F8BFF", name: "Phone store",
-      desc: "Settings, presets,\ngenerated prompts", meta: "Store: AsyncStorage" },
+      desc: "Settings and\nform presets", meta: "Store: AsyncStorage" },
     { kind: "app", x: 912, y: 373, w: 280, h: 466, icon: "si:python:#FFD43B", name: "ComfyUI",
       desc: "Queue, history, images, nodes,\nWebSocket progress. No auth.", meta: "App: ComfyUI 0.45.5" },
     { kind: "component", x: 1312, y: 373, w: 296, h: 106, icon: "si:python:#FFD43B", name: "komfy-listing",
@@ -36,8 +36,6 @@ export default {
       desc: "Owns the ComfyUI process.\nAnswers even when it is down.", meta: "App: Node, zero deps, :8189" },
     { kind: "store", x: 1178, y: 913, w: 230, h: 130, icon: "glyph:database:#6F8BFF", name: "File system",
       desc: "output/, input/, models/,\n.komfy-trash/, logs/", meta: "Store: local disk" },
-    { kind: "external", x: 1448, y: 920, w: 184, h: 116, icon: "si:ollama:#F5F5F5", name: "Ollama",
-      desc: "Gemma 4 vision,\nnever on the tailnet", meta: "External app" },
   ],
   connections: [
     { from: [294, 186], to: [294, 356], dir: ["down", "down"], label: "Launches, follows, remixes", at: [294, 260] },
@@ -53,6 +51,5 @@ export default {
     { from: [1192, 786], to: [1312, 786], dir: ["right", "right"], label: "Speaks", sub: "VoxCPM2", at: [1252, 786] },
     { from: [1013, 920], to: [1013, 839], dir: ["up", "up"], label: "Starts, stops, tails", sub: "start-comfy.sh", at: [1013, 880] },
     { from: [1132, 839], to: [1293, 913], dir: ["down", "down"], label: "Models in, output out" },
-    { from: [1540, 863], to: [1540, 920], dir: ["down", "down"], label: "Prompt workflows", sub: "127.0.0.1:11434", at: [1540, 891] },
   ],
 };

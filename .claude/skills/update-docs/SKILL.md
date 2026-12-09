@@ -15,7 +15,7 @@ faithfully, no invented status. **No git** (CLAUDE.md); leave edits for Damien.
     prose that names specific workflows);
   - the **Structure** tree (README §Structure) no longer matches `src/` —
     a new top-level folder (`src/hooks`, `src/store`, …) or a moved file;
-  - **setup** changed — new prerequisite (custom node, model, Ollama alias),
+  - **setup** changed: new prerequisite (custom node, model),
     a changed launch flag, a new npm script in `package.json`;
   - **security** posture changed (new endpoint, new network surface).
 - **[ROADMAP.md](../../../ROADMAP.md)** — sprint tracker. Update when a

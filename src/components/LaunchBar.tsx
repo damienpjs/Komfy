@@ -23,8 +23,8 @@ export interface PreflightItem {
 }
 
 interface Props {
-  /** Run count + destination chips (hidden for text-result workflows). */
-  batch?: {
+  /** Run count + destination chips. */
+  batch: {
     count: number;
     /** What one run produces: the count chip's unit. */
     output: OutputKind;
@@ -41,7 +41,7 @@ export function LaunchBar({ batch, submitting, onLaunch, preflight }: Props) {
   const styles = useStyles();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const count = batch?.count ?? 1;
+  const count = batch.count;
 
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
@@ -90,36 +90,32 @@ export function LaunchBar({ batch, submitting, onLaunch, preflight }: Props) {
       ))}
 
       <View style={styles.row}>
-        {batch && (
-          <>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t(`launch.outputs.${batch.output}.countA11y`, { count: batch.count })}
-              onPress={batch.onCountPress}
-              style={({ pressed }) => [styles.chip, pressed && styles.chipPressed]}
-            >
-              <Text style={styles.chipValue}>×{batch.count}</Text>
-              <Text style={styles.chipLabel}>
-                {t(`launch.outputs.${batch.output}.unit`, { count: batch.count })}
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('launch.destinationA11y', { path: batch.destination })}
-              onPress={batch.onDestinationPress}
-              style={({ pressed }) => [
-                styles.chip,
-                styles.chipDest,
-                pressed && styles.chipPressed,
-              ]}
-            >
-              <Text style={styles.chipPath} numberOfLines={1}>
-                {batch.destination}
-              </Text>
-              <Text style={styles.chipLabel}>{t('launch.destination')}</Text>
-            </Pressable>
-          </>
-        )}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t(`launch.outputs.${batch.output}.countA11y`, { count: batch.count })}
+          onPress={batch.onCountPress}
+          style={({ pressed }) => [styles.chip, pressed && styles.chipPressed]}
+        >
+          <Text style={styles.chipValue}>×{batch.count}</Text>
+          <Text style={styles.chipLabel}>
+            {t(`launch.outputs.${batch.output}.unit`, { count: batch.count })}
+          </Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('launch.destinationA11y', { path: batch.destination })}
+          onPress={batch.onDestinationPress}
+          style={({ pressed }) => [
+            styles.chip,
+            styles.chipDest,
+            pressed && styles.chipPressed,
+          ]}
+        >
+          <Text style={styles.chipPath} numberOfLines={1}>
+            {batch.destination}
+          </Text>
+          <Text style={styles.chipLabel}>{t('launch.destination')}</Text>
+        </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ busy: submitting, disabled: submitting }}
