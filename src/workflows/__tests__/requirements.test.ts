@@ -3,6 +3,7 @@ import {
   allFetchedClassTypes,
   allRequiredClassTypes,
   checkAvailability,
+  engineAvailability,
   GGUF_UNET_LOADER,
   modelFieldOptions,
   modelSourceOptions,
@@ -10,6 +11,7 @@ import {
   requiredClassTypes,
 } from '../requirements';
 import type { NodeInfo } from '../../api/types';
+import type { WorkflowAvailability } from '../requirements';
 import type { ModelField, ModelSourceField, WorkflowManifest } from '../types';
 
 /**
@@ -133,6 +135,30 @@ describe('checkAvailability', () => {
       Object.keys(server).map((t) => [t, { input: { required: { x: [[]] } }, output: ['A'] }]),
     ) as unknown as Record<string, NodeInfo>;
     expect(checkAvailability(m, empty).ok).toBe(true);
+  });
+});
+
+describe('engineAvailability', () => {
+  const ok: WorkflowAvailability = { ok: true, missingNodes: [], missingValues: [] };
+  const ids = ['a', 'b', 'c'];
+
+  it('flags nothing while availability is unknown', () => {
+    expect(engineAvailability(ids, undefined)).toBeUndefined();
+  });
+
+  it('counts nothing missing on a complete server', () => {
+    expect(engineAvailability(ids, { a: ok, b: ok, c: ok })).toEqual({ total: 3, unavailable: 0, firstMissing: undefined });
+  });
+
+  it('counts one incomplete workflow of three', () => {
+    const b = { ok: false, missingNodes: [], missingValues: [{ nodeId: '1', input: 'unet_name', value: 'm.safetensors' }] };
+    expect(engineAvailability(ids, { a: ok, b, c: ok })).toEqual({ total: 3, unavailable: 1, firstMissing: 'm.safetensors' });
+  });
+
+  it('reports the first missing item when every workflow misses something', () => {
+    const node = { ok: false, missingNodes: ['TextEncodeFibo2'], missingValues: [] };
+    const file = { ok: false, missingNodes: [], missingValues: [{ nodeId: '1', input: 'unet_name', value: 'x' }] };
+    expect(engineAvailability(ids, { a: node, b: file, c: node })).toEqual({ total: 3, unavailable: 3, firstMissing: 'TextEncodeFibo2' });
   });
 });
 

@@ -184,6 +184,13 @@ export interface ComfyClient {
   deleteQueueItems(promptIds: string[]): Promise<void>;
   clearQueue(): Promise<void>;
   /**
+   * POST /free {unload_models, free_memory}: ComfyUI unloads every model and
+   * drops its node cache once the running job ends (flags read between two
+   * jobs, cf. main.py prompt_worker). Sent when the next job runs on another
+   * engine, so the previous engine's weights are gone before it loads.
+   */
+  freeMemory(): Promise<void>;
+  /**
    * Uploads a local image (phone URI) to ComfyUI's input folder, optionally
    * into `subfolder` (relative to input/, '' = root). Returns the
    * server-side filename (for LoadImage / the gallery's input root).
@@ -409,6 +416,13 @@ export function createClient(baseUrl: string): ComfyClient {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ clear: true }),
+      }),
+
+    freeMemory: () =>
+      request<void>(base, '/free', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ unload_models: true, free_memory: true }),
       }),
 
     uploadImage: async (uri, name, subfolder = '', mimeType) => {

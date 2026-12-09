@@ -71,7 +71,7 @@ import { pickVariantFile, variantOf } from '../../workflows/modelVariant';
 import { initialOutpaintValue } from '../../workflows/outpaint';
 import { emptyKeyframes, ownedKeys } from '../../workflows/keyframes';
 import { legacyLoras, parseLoraList } from '../../workflows/nodeLoras';
-import { entryOf } from '../../workflows/catalog';
+import { engineOf, entryOf } from '../../workflows/catalog';
 import { getWorkflow } from '../../workflows/index';
 import {
   DEFAULT_OUTPUT_DIR,
@@ -478,6 +478,17 @@ export default function WorkflowLaunchScreen() {
     try {
       const client = createClient(serverUrl);
 
+      // Another engine than the last job's: ComfyUI keeps the previous
+      // engine's weights until the new ones load, and both together make the
+      // Mac swap (Krea 2 after FIBO 2: 233 s instead of 140 s). /free unloads
+      // them between the two jobs. Best effort: a failure never blocks the
+      // launch. With a mixed queue already waiting, the unload lands after
+      // the running job, not necessarily right before this one: accepted.
+      const engine = engineOf(manifest.id)?.key;
+      if (engine && useCatalogPrefs.getState().lastEngine !== engine) {
+        await client.freeMemory().catch(() => undefined);
+      }
+
       let firstNumber: number | null = null;
       for (let i = 0; i < batchCount; i++) {
         // Batch: random seed → new draw per job (patchGraph),
@@ -510,7 +521,7 @@ export default function WorkflowLaunchScreen() {
         if (rejected) throw new Error(partialMessage(rejected));
         firstNumber ??= res.number;
       }
-      useCatalogPrefs.getState().markLaunched(manifest.id);
+      if (engine) useCatalogPrefs.getState().setLastEngine(engine);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast(
         batchCount > 1

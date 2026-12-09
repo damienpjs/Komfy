@@ -1,7 +1,7 @@
 /** The small pure modules around the manifests. */
 
 import { getWorkflow, workflows } from '..';
-import { CARRIED_KINDS, CATALOG, entryOf, iconOf, isFamily } from '../catalog';
+import { CARRIED_KINDS, CATALOG, ENGINES, engineManifestIds, engineOf, entryOf, entryTarget, iconOf, isFamily } from '../catalog';
 import { guessClipType, guessCompanionFile } from '../modelCoupling';
 import { isGgufFile, pickVariantFile, variantOf } from '../modelVariant';
 import { mediaRef, nextStepTargets } from '../nextStep';
@@ -35,6 +35,28 @@ describe('catalog', () => {
     expect(iconOf('nope')).toBe('graph');
     expect(CARRIED_KINDS.has('image')).toBe(true);
     expect(CARRIED_KINDS.has('seed')).toBe(false);
+  });
+
+  it('puts every manifest on exactly one engine card, in card order', () => {
+    expect(ENGINES.map((e) => e.key)).toEqual(['krea2', 'fibo2', 'ltx', 'voice']);
+    const ids = ENGINES.flatMap(engineManifestIds);
+    expect([...ids].sort()).toEqual(workflows.map((w) => w.id).sort());
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(engineOf('fibo2-zone')?.key).toBe('fibo2');
+    expect(engineOf('voxcpm-voice')?.key).toBe('voice');
+    expect(engineOf('nope')).toBeUndefined();
+  });
+
+  it('keeps the eight Krea 2 entries in their order', () => {
+    const krea = ENGINES[0].sections.flatMap((s) => s.entries.map((e) => e.key));
+    expect(krea).toEqual(['create', 'transform', 'edit', 'depth', 'repaint', 'detect', 'outpaint', 'upscale']);
+  });
+
+  it('opens a family on its last-used mode, else its first member', () => {
+    const repaint = entryOf('krea2-draw-replace')!;
+    expect(entryTarget(repaint, {})).toBe('krea2-anypaint-inpaint');
+    expect(entryTarget(repaint, { repaint: 'inpaint-draw' })).toBe('inpaint-draw');
+    expect(entryTarget(repaint, { repaint: 'gone' })).toBe('krea2-anypaint-inpaint');
   });
 });
 

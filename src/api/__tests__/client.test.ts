@@ -41,13 +41,14 @@ describe('requests', () => {
   });
 
   it('posts JSON bodies', async () => {
-    const fetch = mockFetch(...Array.from({ length: 10 }, () => ({ text: '' })));
+    const fetch = mockFetch(...Array.from({ length: 12 }, () => ({ text: '' })));
     const c = createClient(BASE);
     await c.postPrompt({ '1': { class_type: 'X', inputs: {} } }, 'komfy-1');
     await c.interrupt();
     await c.interrupt('p1');
     await c.deleteQueueItems(['p1']);
     await c.clearQueue();
+    await c.freeMemory();
     await c.deletePaths(['output/a.png']);
     await c.movePaths(['output/a.png'], 'input');
     await c.renamePath('output/a.png', 'b');
@@ -60,6 +61,7 @@ describe('requests', () => {
       ['POST', JSON.stringify({ prompt_id: 'p1' })],
       ['POST', JSON.stringify({ delete: ['p1'] })],
       ['POST', JSON.stringify({ clear: true })],
+      ['POST', JSON.stringify({ unload_models: true, free_memory: true })],
       ['POST', JSON.stringify({ paths: ['output/a.png'] })],
       ['POST', JSON.stringify({ paths: ['output/a.png'], dest: 'input' })],
       ['POST', JSON.stringify({ path: 'output/a.png', name: 'b' })],
@@ -68,6 +70,7 @@ describe('requests', () => {
     ]);
     await createClient(BASE).emptyTrash('output');
     expect(fetch.mock.calls.at(-1)?.[1]?.body).toBe(JSON.stringify({ root: 'output' }));
+    expect(String(fetch.mock.calls[5][0])).toBe(`${BASE}/free`);
   });
 
   it('returns parsed JSON, or undefined for an empty body', async () => {

@@ -35,9 +35,15 @@ export default {
     chipJobA11y: "Job en cours, {{percent}} pour cent. Ouvrir l'activité",
   },
   catalog: {
-    searchPlaceholder: 'Rechercher un workflow, un moteur…',
-    recent: 'Récents',
-    noResult: 'Aucun workflow ne correspond à cette recherche',
+    engineMissingAll: 'Manque sur le serveur : {{item}}',
+    engineMissingSome_one: '{{count}} workflow sur {{total}} incomplet',
+    engineMissingSome_other: '{{count}} workflows sur {{total}} incomplets',
+    engines: {
+      krea2: { name: 'Krea 2', description: 'Créer, transformer, éditer, repeindre, agrandir' },
+      fibo2: { name: 'FIBO 2.0', description: 'Retouches rapides, même sur de grandes photos' },
+      ltx: { name: 'LTX 2.5', description: 'Vidéo depuis un texte, une image ou une voix, et agrandissement' },
+      voice: { name: 'Voix', description: 'Répliques en voix clonée, conversion, nouvelles voix' },
+    },
     missing: 'Manque sur le serveur : {{item}}',
     missingTag_one: '{{count}} manquant',
     missingTag_other: '{{count}} manquants',
@@ -46,6 +52,8 @@ export default {
       zones: 'Zones',
       frame: 'Cadre et résolution',
       video: 'Vidéo',
+      fibo2: 'Retouche rapide',
+      voice: 'Voix',
     },
     entries: {
       create: { name: 'Créer une image', description: 'À partir d’un prompt' },
@@ -78,6 +86,7 @@ export default {
   },
   nav: {
     workflow: 'Workflow',
+    engine: 'Workflows',
     wsLog: 'Journal WS',
     console: 'Console',
     back: 'Retour',
