@@ -130,6 +130,6 @@ process:
 Round 1 · gates ok · regression 2 major, correctness 1 blocker, server-contract clean
   fixed    patch.ts:517 unguarded latentNodeId (blocker)
   fixed    match.ts:540 mask filename lost on remix (major)
-  dismissed infer.ts:221 "mask never inferred" — deliberate, documented at types.ts:270
+  dismissed requirements.ts:88 "empty enum flagged as missing": deliberate, documented at types.ts:270
 Round 2 · gates ok · all lenses clean → exit
 ```
