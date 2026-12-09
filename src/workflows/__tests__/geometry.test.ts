@@ -130,6 +130,17 @@ describe('keyframes', () => {
     expect(K.freeFrame([key(8), key(16)], 25)).toBeNull();
   });
 
+  it('spreads inserted pictures over one stretch, as many as it holds', () => {
+    expect(K.spreadFrames(0, 120, 1)).toEqual([64]); // 60 snaps to the latent grid
+    expect(K.spreadFrames(40, 120, 3)).toEqual([64, 80, 104]);
+    expect(K.spreadFrames(0, 16, 1)).toEqual([8]);
+    expect(K.spreadFrames(0, 15, 1)).toEqual([]);
+    expect(K.spreadFrames(0, 24, 5)).toEqual([8, 16]);
+    expect(K.spreadFrames(3, 21, 1)).toEqual([12]); // off the grid: 16 would crowd the next image
+    expect(K.spreadFrames(80, 40, 1)).toEqual([]); // a key past the end
+    expect(K.spreadFrames(0, 120, 0)).toEqual([]);
+  });
+
   it('reports each keyframe problem', () => {
     expect(K.keyProblems([key(200), key(4), key(60, { image: '' })], 121)).toEqual(['tooClose', 'noImage', 'pastEnd']);
   });

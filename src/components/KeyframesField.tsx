@@ -7,13 +7,16 @@
  *  - the track: the source's frames as a filmstrip, one pin per image (first
  *    and last at the edges), keyframe pins dragged frame by frame;
  *  - the storyboard: every image in order, with the stretch between two
- *    images in between (its optional prompt), each opening the edit sheet.
+ *    images in between (its optional prompt), each opening the edit sheet;
+ *    a card held and dragged reorders the pictures, the frames staying put.
  *
  * Adding pictures (Photos or the Komfy gallery, several at once): with a
  * source clip, each one is looked up in it (GET /komfy/frame-match) and lands
  * on the frame it was grabbed from, a retouched face notwithstanding; a
- * picture of the first or last frames may replace that end image (asked).
- * Without a source, pictures fill the widest gaps.
+ * picture of the first or last frames fills that end image when it is empty,
+ * and joins the keyframes otherwise. Without a source, pictures fill the
+ * widest gaps. From an image's edit sheet, pictures go right after it
+ * instead, spread over the stretch that follows.
  *
  * Lookups and uploads take seconds while the timeline stays editable: every
  * write after an await goes through `latest` (the value of the last render)
@@ -44,6 +47,14 @@ import {
   View,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createClient, type ComfyClient, type VideoInfo } from '../api/client';
 import { useSettings } from '../store/settings';
@@ -65,6 +76,7 @@ import {
   moveRange,
   newKeyId,
   sortKeys,
+  spreadFrames,
   type KeyProblem,
 } from '../workflows/keyframes';
 import { parseNumber } from '../workflows/patch';
@@ -105,6 +117,12 @@ interface Props {
   values: FieldValues;
   errors: Record<string, string>;
   onChange: (key: string, value: FieldValues[string]) => void;
+  /**
+   * A storyboard picture is held (true) or let go: the page freezes its
+   * scroll meanwhile, or its pan would take the finger from the card at the
+   * first move.
+   */
+  onDragChange?: (dragging: boolean) => void;
 }
 
 function previewUrl(client: ComfyClient, value: string): string {
@@ -134,7 +152,7 @@ function frameLabel(frame: number, fps: number): string {
   return Number.isFinite(fps) && fps > 0 ? `${frame} · ${frameSeconds(frame, fps)}` : String(frame);
 }
 
-export function KeyframesField({ field, values, errors, onChange }: Props) {
+export function KeyframesField({ field, values, errors, onChange, onDragChange }: Props) {
   const styles = useStyles();
   const { t } = useTranslation();
   const serverUrl = useSettings((s) => s.serverUrl);
@@ -155,8 +173,10 @@ export function KeyframesField({ field, values, errors, onChange }: Props) {
   };
 
   // What async work reads after its awaits (never the closure's snapshot).
-  const latest = useRef({ value, frames, firstImage, lastImage });
-  latest.current = { value, frames, firstImage, lastImage };
+  const firstStrength = strengthOf(field.ends.firstStrength);
+  const lastStrength = strengthOf(field.ends.lastStrength);
+  const latest = useRef({ value, frames, firstImage, lastImage, firstStrength, lastStrength });
+  latest.current = { value, frames, firstImage, lastImage, firstStrength, lastStrength };
 
   const writeValue = (update: (v: KeyframesValue) => KeyframesValue) => {
     const next = update(latest.current.value);
@@ -197,9 +217,12 @@ export function KeyframesField({ field, values, errors, onChange }: Props) {
   const [busyCount, setBusyCount] = useState(0);
   const busy = busyCount > 0;
   const [pickingSource, setPickingSource] = useState(false);
-  /** Gallery sheet: adding keyframes, or replacing one image. */
+  /** Gallery sheet: adding keyframes (after an image, or placed), or replacing one image. */
   const [gallery, setGallery] = useState<
-    { mode: 'add' } | { mode: 'replace'; target: Target } | null
+    | { mode: 'add' }
+    | { mode: 'insert'; anchor: Target; limit: number }
+    | { mode: 'replace'; target: Target }
+    | null
   >(null);
 
   async function withBusy<T>(work: () => Promise<T>): Promise<T> {
@@ -212,8 +235,9 @@ export function KeyframesField({ field, values, errors, onChange }: Props) {
   }
 
   const room = field.maxKeys - keys.length;
-  // With a source, a picture may land on an end image: allow two more.
-  const pickLimit = Math.max(1, room + (value.source ? 2 : 0));
+  // With a source, a picture may fill an empty end image: one more for each.
+  const endRoom = value.source ? (firstImage === '' ? 1 : 0) + (lastImage === '' ? 1 : 0) : 0;
+  const pickLimit = Math.max(1, room + endRoom);
 
   // ---- Picking and uploading ------------------------------------------
 
@@ -285,20 +309,46 @@ export function KeyframesField({ field, values, errors, onChange }: Props) {
     }
   };
 
-  const confirmEnd = (kind: 'first' | 'last') =>
-    new Promise<boolean>((resolve) =>
-      Alert.alert(
-        t(kind === 'first' ? 'keyframes.replaceFirst' : 'keyframes.replaceLast'),
-        t(kind === 'first' ? 'keyframes.replaceFirstBody' : 'keyframes.replaceLastBody'),
-        [
-          { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(false) },
-          { text: t('keyframes.replace'), onPress: () => resolve(true) },
-        ],
-        { cancelable: true, onDismiss: () => resolve(false) },
-      ),
-    );
+  /** One toast for an addition: where the pictures went, and what did not go. */
+  const report = ({
+    placed,
+    endTaken = 0,
+    unmatched = 0,
+    lookupFailed = 0,
+    dropped = 0,
+    failedBefore = 0,
+  }: {
+    placed: string[];
+    endTaken?: number;
+    unmatched?: number;
+    lookupFailed?: number;
+    dropped?: number;
+    failedBefore?: number;
+  }) => {
+    const parts: string[] = [];
+    if (placed.length > 0) {
+      parts.push(t('keyframes.placed', { count: placed.length, frames: placed.join(', ') }));
+    }
+    if (endTaken > 0) parts.push(t('keyframes.endTaken', { count: endTaken }));
+    if (unmatched > 0) parts.push(t('keyframes.notInSource', { count: unmatched }));
+    if (lookupFailed > 0) parts.push(t('keyframes.lookupFailed', { count: lookupFailed }));
+    if (dropped > 0) parts.push(t('keyframes.dropped', { count: dropped, max: field.maxKeys }));
+    if (failedBefore > 0) parts.push(t('keyframes.uploadsFailed', { count: failedBefore }));
+    if (parts.length === 0) return;
+    const trouble = lookupFailed + dropped + failedBefore > 0;
+    Haptics.notificationAsync(
+      trouble ? Haptics.NotificationFeedbackType.Warning : Haptics.NotificationFeedbackType.Success,
+    ).catch(() => {});
+    showToast(parts.join('. '), trouble ? 'error' : 'success');
+  };
 
-  /** Pins pictures on the timeline; `failedBefore` = refused or failed uploads. */
+  /**
+   * Pins pictures on the timeline; `failedBefore` = refused or failed uploads.
+   * A picture of the first or last frames of the source fills that end image
+   * when it has none. Otherwise it joins the keyframes like a picture the
+   * source does not hold: the same image may well come back several times,
+   * and a keyframe on its own frame would crowd the end image.
+   */
   const placeImages = (names: string[], failedBefore = 0) =>
     withBusy(async () => {
       if (latest.current.frames == null) {
@@ -307,7 +357,8 @@ export function KeyframesField({ field, values, errors, onChange }: Props) {
       }
       const added: KeyframeValue[] = [];
       const approxIds: string[] = [];
-      const ends: { first: string | null; last: string | null } = { first: null, last: null };
+      const filled: ('first' | 'last')[] = [];
+      let endTaken = 0;
       let unmatched = 0;
       let lookupFailed = 0;
       let dropped = 0;
@@ -320,20 +371,31 @@ export function KeyframesField({ field, values, errors, onChange }: Props) {
           break;
         }
         let frame: number | null = null;
+        let approximate = false;
+        let offEnd = false;
         if (found === 'unmatched') unmatched++;
         else if (found === 'failed') lookupFailed++;
         else if (found) {
-          // A picture of the first or last frames can only be that end image
-          // (a keyframe there would crowd it).
-          if (found.frame < KEYFRAME_MIN_GAP) {
-            ends.first = name;
-            continue;
+          const end =
+            found.frame < KEYFRAME_MIN_GAP
+              ? 'first'
+              : found.frame > n - 1 - KEYFRAME_MIN_GAP
+                ? 'last'
+                : null;
+          if (end) {
+            const empty =
+              (end === 'first' ? latest.current.firstImage : latest.current.lastImage) === '';
+            if (empty && !filled.includes(end)) {
+              // Written at once: what the end held is read just above.
+              onChange(end === 'first' ? field.ends.first : field.ends.last, name);
+              filled.push(end);
+              continue;
+            }
+            offEnd = true;
+          } else {
+            frame = found.frame;
+            approximate = found.approximate;
           }
-          if (found.frame > n - 1 - KEYFRAME_MIN_GAP) {
-            ends.last = name;
-            continue;
-          }
-          frame = found.frame;
         }
         const existing = [...latest.current.value.keys, ...added];
         frame ??= freeFrame(existing, n);
@@ -341,44 +403,141 @@ export function KeyframesField({ field, values, errors, onChange }: Props) {
           dropped++;
           continue;
         }
+        if (offEnd) endTaken++;
         const id = newKeyId();
-        if (found && typeof found === 'object' && found.approximate) approxIds.push(id);
+        if (approximate) approxIds.push(id);
         added.push({ id, image: name, frame, strength: DEFAULT_KEY_STRENGTH, prompt: '' });
       }
       if (added.length > 0) writeKeys((ks) => [...ks, ...added]);
       if (approxIds.length > 0) setApprox((s) => new Set([...s, ...approxIds]));
-
-      const placed = sortKeys(added).map((k) => t('keyframes.frameN', { frame: k.frame }));
-      // Replacing an end image is asked first (no undo): a picture made from
-      // the first image itself also matches frame 0. An empty end just fills.
-      for (const kind of ['first', 'last'] as const) {
-        const image = ends[kind];
-        if (!image) continue;
-        const existing = kind === 'first' ? latest.current.firstImage : latest.current.lastImage;
-        if (existing === '' || (await confirmEnd(kind))) {
-          onChange(kind === 'first' ? field.ends.first : field.ends.last, image);
-          placed.unshift(t(`keyframes.${kind}`));
-        }
-      }
-
-      const parts: string[] = [];
-      if (placed.length > 0) {
-        parts.push(t('keyframes.placed', { count: placed.length, frames: placed.join(', ') }));
-      }
-      if (unmatched > 0) parts.push(t('keyframes.notInSource', { count: unmatched }));
-      if (lookupFailed > 0) parts.push(t('keyframes.lookupFailed', { count: lookupFailed }));
-      if (dropped > 0) parts.push(t('keyframes.dropped', { count: dropped, max: field.maxKeys }));
-      if (failedBefore > 0) parts.push(t('keyframes.uploadsFailed', { count: failedBefore }));
-      if (parts.length === 0) return;
-      const trouble = lookupFailed + dropped + failedBefore > 0;
-      Haptics.notificationAsync(
-        trouble ? Haptics.NotificationFeedbackType.Warning : Haptics.NotificationFeedbackType.Success,
-      ).catch(() => {});
-      showToast(parts.join('. '), trouble ? 'error' : 'success');
+      report({
+        placed: [
+          ...(filled.includes('first') ? [t('keyframes.first')] : []),
+          ...sortKeys(added).map((k) => t('keyframes.frameN', { frame: k.frame })),
+          ...(filled.includes('last') ? [t('keyframes.last')] : []),
+        ],
+        endTaken,
+        unmatched,
+        lookupFailed,
+        dropped,
+        failedBefore,
+      });
     });
 
+  /**
+   * The stretch a picture added after `anchor` goes in: up to the next image
+   * (from the previous one, for the last image). null when the keyframe
+   * is gone.
+   */
+  const stretchAt = (anchor: Target, ks: KeyframeValue[], n: number) => {
+    const sorted = sortKeys(ks);
+    const end = n - 1;
+    if (anchor.kind === 'first') return { from: 0, to: sorted[0]?.frame ?? end };
+    if (anchor.kind === 'last') return { from: sorted[sorted.length - 1]?.frame ?? 0, to: end };
+    const i = sorted.findIndex((k) => k.id === anchor.id);
+    return i < 0 ? null : { from: sorted[i].frame, to: sorted[i + 1]?.frame ?? end };
+  };
+
+  /** Frames for up to `count` pictures added after `anchor`, from the latest value. */
+  const insertFrames = (anchor: Target, count: number): number[] => {
+    const { value: v, frames: n } = latest.current;
+    if (n == null) return [];
+    const gap = stretchAt(anchor, v.keys, n);
+    return gap ? spreadFrames(gap.from, gap.to, Math.min(count, field.maxKeys - v.keys.length)) : [];
+  };
+
+  /**
+   * Pictures added after `anchor`, spread over the stretch that follows it,
+   * in the order picked. The edit sheet, when open, moves on to the first one.
+   */
+  const insertImages = (names: string[], failedBefore: number, anchor: Target) => {
+    if (latest.current.frames == null) {
+      showToast(t('keyframes.needsDuration'), 'error');
+      return;
+    }
+    const added: KeyframeValue[] = insertFrames(anchor, names.length).map((frame, j) => ({
+      id: newKeyId(),
+      image: names[j],
+      frame,
+      strength: DEFAULT_KEY_STRENGTH,
+      prompt: '',
+    }));
+    if (added.length > 0) {
+      writeKeys((ks) => [...ks, ...added]);
+      setFocusPrompt(false);
+      setEditing((e) => (e ? { kind: 'key', id: added[0].id } : e));
+    }
+    report({
+      placed: added.map((k) => t('keyframes.frameN', { frame: k.frame })),
+      dropped: names.length - added.length,
+      failedBefore,
+    });
+  };
+
+  const insertFrom = (anchor: Target) => {
+    if (latest.current.frames == null) {
+      showToast(t('keyframes.needsDuration'), 'error');
+      return;
+    }
+    if (latest.current.value.keys.length >= field.maxKeys) {
+      showToast(t('keyframes.tooMany', { count: field.maxKeys }), 'error');
+      return;
+    }
+    const fit = insertFrames(anchor, field.maxKeys).length;
+    if (fit === 0) {
+      showToast(t('keyframes.noRoom'), 'error');
+      return;
+    }
+    Alert.alert(t('keyframes.addFrom'), undefined, [
+      {
+        text: t('keyframes.fromPhotos'),
+        onPress: async () => {
+          const { names, failed } = await pickPhotos(fit);
+          if (names.length > 0 || failed > 0) insertImages(names, failed, anchor);
+        },
+      },
+      {
+        text: t('keyframes.fromGallery'),
+        onPress: () => setGallery({ mode: 'insert', anchor, limit: fit }),
+      },
+      { text: t('common.cancel'), style: 'cancel' },
+    ]);
+  };
+
+  /**
+   * The picture of slot `from` moves to slot `to` (slots: the first image,
+   * the keyframes in order, the last image), those in between stepping
+   * aside. Frames and stretch prompts stay with their slot: the timing does
+   * not change, only which picture shows when. A picture takes its strength.
+   */
+  const reorder = (from: number, to: number) => {
+    const { value: v, firstImage: fi, lastImage: li, firstStrength, lastStrength } = latest.current;
+    const ks = sortKeys(v.keys);
+    const pics = [
+      { image: fi, strength: firstStrength },
+      ...ks.map((k) => ({ image: k.image, strength: k.strength })),
+      { image: li, strength: lastStrength },
+    ];
+    if (from === to || from < 0 || to < 0 || from >= pics.length || to >= pics.length) return;
+    // An empty end is no picture to move, and a key must not inherit one.
+    if (pics[from].image === '' || pics[to].image === '') return;
+    const [moved] = pics.splice(from, 1);
+    pics.splice(to, 0, moved);
+    const end = pics[pics.length - 1];
+    onChange(field.ends.first, pics[0].image);
+    onChange(field.ends.firstStrength, pics[0].strength);
+    onChange(field.ends.last, end.image);
+    onChange(field.ends.lastStrength, end.strength);
+    writeKeys(() =>
+      ks.map((k, i) => ({ ...k, image: pics[i + 1].image, strength: pics[i + 1].strength })),
+    );
+    // A lookup's doubt was about the picture it placed, not the slot.
+    const kept = new Set(ks.filter((k, i) => pics[i + 1].image === k.image).map((k) => k.id));
+    setApprox((s) => new Set([...s].filter((id) => kept.has(id))));
+  };
+
   const addFrom = () => {
-    if (room <= 0 && !value.source) {
+    if (room <= 0 && endRoom === 0) {
       showToast(t('keyframes.tooMany', { count: field.maxKeys }), 'error');
       return;
     }
@@ -476,22 +635,37 @@ export function KeyframesField({ field, values, errors, onChange }: Props) {
         ? lastImage
         : (keys.find((k) => k.id === target.id)?.image ?? '');
 
-  // Replacing from the gallery: stacked over the edit sheet when it is open
-  // (a modal can only be presented from the top one), on its own otherwise.
+  // Gallery pickers opened from the edit sheet (replacing its image, adding
+  // after it): stacked over the sheet when it is open (a modal can only be
+  // presented from the top one), on their own otherwise.
   const replacing = gallery?.mode === 'replace' ? imageOf(gallery.target) : '';
-  const replaceSheet = (here: boolean) => (
-    <MediaPickerSheet
-      visible={here && gallery?.mode === 'replace'}
-      kind="image"
-      title={t('mediaPicker.chooseImage')}
-      current={replacing !== '' ? listingPath(replacing) : null}
-      onClose={() => setGallery(null)}
-      onPick={([path]) => {
-        const target = gallery?.mode === 'replace' ? gallery.target : null;
-        setGallery(null);
-        if (path && target) replaceImage(target, loaderValue(path));
-      }}
-    />
+  const sheetPickers = (here: boolean) => (
+    <>
+      <MediaPickerSheet
+        visible={here && gallery?.mode === 'replace'}
+        kind="image"
+        title={t('mediaPicker.chooseImage')}
+        current={replacing !== '' ? listingPath(replacing) : null}
+        onClose={() => setGallery(null)}
+        onPick={([path]) => {
+          const target = gallery?.mode === 'replace' ? gallery.target : null;
+          setGallery(null);
+          if (path && target) replaceImage(target, loaderValue(path));
+        }}
+      />
+      <MediaPickerSheet
+        visible={here && gallery?.mode === 'insert'}
+        kind="image"
+        title={t('mediaPicker.chooseImages')}
+        limit={gallery?.mode === 'insert' ? gallery.limit : 1}
+        onClose={() => setGallery(null)}
+        onPick={(paths) => {
+          const anchor = gallery?.mode === 'insert' ? gallery.anchor : null;
+          setGallery(null);
+          if (anchor && paths.length > 0) insertImages(paths.map(loaderValue), 0, anchor);
+        }}
+      />
+    </>
   );
 
   // ---- Render ----------------------------------------------------------
@@ -511,7 +685,54 @@ export function KeyframesField({ field, values, errors, onChange }: Props) {
     first: !!errors[field.ends.first],
     last: !!errors[field.ends.last],
   };
-  const h = cardHeight(aspect);
+
+  const slots: BoardSlot[] = [
+    {
+      target: { kind: 'first' },
+      image: firstImage,
+      title: t('keyframes.first'),
+      meta: frames != null ? frameLabel(0, fps) : '',
+      strength: firstStrength,
+      problem: endProblem.first,
+      approximate: false,
+    },
+    ...keys.map(
+      (key, i): BoardSlot => ({
+        target: { kind: 'key', id: key.id },
+        image: key.image,
+        title: t('keyframes.key', { n: i + 1 }),
+        meta: frameLabel(key.frame, fps),
+        strength: key.strength,
+        problem: problems[i] != null,
+        approximate: approx.has(key.id),
+      }),
+    ),
+    {
+      target: { kind: 'last' },
+      image: lastImage,
+      title: t('keyframes.last'),
+      meta: frames != null ? frameLabel(frames - 1, fps) : '',
+      strength: lastStrength,
+      problem: endProblem.last,
+      approximate: false,
+    },
+  ];
+  // Without keyframes the only stretch is the whole clip: the main prompt's
+  // job, so no stretch prompt to offer (null: the bare line).
+  const stretches: (BoardStretch | null)[] = [
+    keys.length > 0
+      ? {
+          prompt: value.opening,
+          name: t('keyframes.first'),
+          onPress: () => open({ kind: 'first' }, true),
+        }
+      : null,
+    ...keys.map((key, i) => ({
+      prompt: key.prompt,
+      name: t('keyframes.key', { n: i + 1 }),
+      onPress: () => open({ kind: 'key', id: key.id }, true),
+    })),
+  ];
 
   return (
     <View style={styles.wrap}>
@@ -566,72 +787,17 @@ export function KeyframesField({ field, values, errors, onChange }: Props) {
           />
         )}
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.board}
-        >
-          <Card
-            client={client}
-            image={firstImage}
-            title={t('keyframes.first')}
-            meta={frames != null ? frameLabel(0, fps) : ''}
-            aspect={aspect}
-            strength={strengthOf(field.ends.firstStrength)}
-            selected={editing?.kind === 'first'}
-            problem={endProblem.first}
-            onPress={() => openEnd('first')}
-            onAspect={setImageAspect}
-          />
-          {keys.length > 0 ? (
-            <Stretch
-              height={h}
-              prompt={value.opening}
-              name={t('keyframes.first')}
-              onPress={() => open({ kind: 'first' }, true)}
-            />
-          ) : (
-            // Without keyframes the only stretch is the whole clip: the main
-            // prompt's job, so no stretch prompt to offer.
-            <View style={[styles.stretch, { height: h }]}>
-              <View style={[styles.stretchLine, { top: h / 2 }]} />
-            </View>
-          )}
-          {keys.map((key, i) => (
-            <View key={key.id} style={styles.boardItem}>
-              <Card
-                client={client}
-                image={key.image}
-                title={t('keyframes.key', { n: i + 1 })}
-                meta={frameLabel(key.frame, fps)}
-                aspect={aspect}
-                strength={key.strength}
-                selected={editing?.kind === 'key' && editing.id === key.id}
-                problem={problems[i] != null}
-                approximate={approx.has(key.id)}
-                onPress={() => open({ kind: 'key', id: key.id })}
-              />
-              <Stretch
-                height={h}
-                prompt={key.prompt}
-                name={t('keyframes.key', { n: i + 1 })}
-                onPress={() => open({ kind: 'key', id: key.id }, true)}
-              />
-            </View>
-          ))}
-          <Card
-            client={client}
-            image={lastImage}
-            title={t('keyframes.last')}
-            meta={frames != null ? frameLabel(frames - 1, fps) : ''}
-            aspect={aspect}
-            strength={strengthOf(field.ends.lastStrength)}
-            selected={editing?.kind === 'last'}
-            problem={endProblem.last}
-            onPress={() => openEnd('last')}
-          />
-        </ScrollView>
+        <Storyboard
+          client={client}
+          slots={slots}
+          stretches={stretches}
+          aspect={aspect}
+          editing={editing}
+          onOpen={(target) => (target.kind === 'key' ? open(target) : openEnd(target.kind))}
+          onReorder={reorder}
+          onAspect={setImageAspect}
+          onDragChange={onDragChange}
+        />
 
         <Pressable
           onPress={addFrom}
@@ -685,8 +851,8 @@ export function KeyframesField({ field, values, errors, onChange }: Props) {
         problems={problems}
         approx={approx}
         busy={busy}
-        first={{ image: firstImage, strength: strengthOf(field.ends.firstStrength) }}
-        last={{ image: lastImage, strength: strengthOf(field.ends.lastStrength) }}
+        first={{ image: firstImage, strength: firstStrength }}
+        last={{ image: lastImage, strength: lastStrength }}
         opening={value.opening}
         onClose={() => setEditing(null)}
         onReplace={replaceFrom}
@@ -698,9 +864,10 @@ export function KeyframesField({ field, values, errors, onChange }: Props) {
         onKey={patchKey}
         onRematch={rematch}
         onRemove={removeKey}
-        gallery={replaceSheet(editing != null)}
+        onInsert={insertFrom}
+        gallery={sheetPickers(editing != null)}
       />
-      {replaceSheet(editing == null)}
+      {sheetPickers(editing == null)}
 
       <MediaPickerSheet
         visible={gallery?.mode === 'add'}
@@ -1107,6 +1274,370 @@ function KeyPin({
 // Storyboard
 // --------------------------------------------------------------------------
 
+/** One card of the storyboard: an end image or a keyframe. */
+interface BoardSlot {
+  target: Target;
+  image: string;
+  title: string;
+  meta: string;
+  strength: number;
+  problem: boolean;
+  approximate: boolean;
+}
+
+/** The stretch after a card and its prompt. */
+interface BoardStretch {
+  prompt: string;
+  name: string;
+  onPress: () => void;
+}
+
+/** One card and the stretch after it (styles.card, styles.stretch). */
+const PITCH = CARD_W + MIN_TOUCH_TARGET;
+/** Held this long, a card lifts its picture; a shorter touch is a tap. */
+const LIFT_DELAY_MS = 250;
+/** Neighbours stepping aside. */
+const SHIFT_MS = 160;
+/** Released picture gliding into its slot. */
+const LANDING_MS = 180;
+const LIFT_SCALE = 0.04;
+const LIFT_SPRING = { damping: 18, stiffness: 260 };
+/** Board edges where a picture in the air scrolls it (pt), and how fast (pt per tick). */
+const EDGE_ZONE = 56;
+const EDGE_SPEED = 12;
+const EDGE_TICK_MS = 16;
+
+function sameTarget(a: Target | null, b: Target): boolean {
+  if (!a || a.kind !== b.kind) return false;
+  return a.kind !== 'key' || (b.kind === 'key' && a.id === b.id);
+}
+
+function targetKey(target: Target): string {
+  return target.kind === 'key' ? target.id : target.kind;
+}
+
+/**
+ * The storyboard. A card held lifts its picture; dragged over the others,
+ * those it passes step aside, and the drop reorders the pictures (onReorder)
+ * while the slots, with their frames, titles and stretch prompts, stay put.
+ * Every slot is PITCH wide, so where the picture is follows from the finger
+ * and the scroll alone, no measuring. Near an edge the board scrolls under
+ * the picture, so it can reach a card out of view.
+ *
+ * The picture in the air is a copy drawn over the board (LiftedPicture), the
+ * card's own fading out: raising the card instead (zIndex) has the native
+ * side re-insert its view, which cancels the gesture holding it.
+ */
+function Storyboard({
+  client,
+  slots,
+  stretches,
+  aspect,
+  editing,
+  onOpen,
+  onReorder,
+  onAspect,
+  onDragChange,
+}: {
+  client: ComfyClient;
+  slots: BoardSlot[];
+  /** stretches[i] follows slots[i]; null: the bare line. */
+  stretches: (BoardStretch | null)[];
+  aspect: number;
+  editing: Target | null;
+  onOpen: (target: Target) => void;
+  onReorder: (from: number, to: number) => void;
+  onAspect: (aspect: number) => void;
+  onDragChange?: (dragging: boolean) => void;
+}) {
+  const styles = useStyles();
+  const { t } = useTranslation();
+  const reduceMotion = useReducedMotion();
+  const h = cardHeight(aspect);
+  const frameRef = useRef<View>(null);
+  const scrollRef = useRef<ScrollView>(null);
+
+  // The card in the air and the slot it targets; the ref is what the
+  // gesture callbacks read, without waiting for the render after setDrag.
+  const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
+  const dragRef = useRef<{ from: number; to: number } | null>(null);
+  const landingRef = useRef(false);
+  const landingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const edgeTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Bumped on a drop: the cards remount from no offset, in step with the
+  // reorder that makes the old offsets wrong.
+  const [epoch, setEpoch] = useState(0);
+  /** Where the picture in the air sits, from the board's left edge. */
+  const liftX = useSharedValue(0);
+  const scrollX = useRef(0);
+  const scrollAtStart = useRef(0);
+  const rawTravel = useRef(0);
+  const fingerX = useRef(0);
+  const viewport = useRef({ left: 0, right: 0 });
+  const contentW = useRef(0);
+  const viewW = useRef(0);
+  // A picture placed meanwhile (an upload ending) shifts every slot: the
+  // drop is then dropped.
+  const count = useRef(slots.length);
+  count.current = slots.length;
+  // Only an end can be empty, so the slots holding a picture run from lo to
+  // hi. Those are the ones that move: an empty end stays where it is (a key
+  // left without a picture would mean nothing to the render).
+  const lo = slots.length > 0 && slots[0].image === '' ? 1 : 0;
+  const hi = slots.length > 1 && slots[slots.length - 1].image === '' ? slots.length - 2 : slots.length - 1;
+  const range = useRef({ lo, hi });
+  range.current = { lo, hi };
+  const countAtStart = useRef(0);
+  const onReorderRef = useRef(onReorder);
+  onReorderRef.current = onReorder;
+  const onDragChangeRef = useRef(onDragChange);
+  onDragChangeRef.current = onDragChange;
+
+  useEffect(
+    () => () => {
+      if (edgeTimer.current != null) clearInterval(edgeTimer.current);
+      if (landingTimer.current != null) clearTimeout(landingTimer.current);
+      // Gone mid-drag: the page must not stay frozen.
+      if (dragRef.current || landingRef.current) onDragChangeRef.current?.(false);
+    },
+    [],
+  );
+
+  const stopEdgeScroll = () => {
+    if (edgeTimer.current != null) clearInterval(edgeTimer.current);
+    edgeTimer.current = null;
+  };
+
+  /** The picture follows the finger plus what the board scrolled since the start. */
+  const applyDrag = () => {
+    const current = dragRef.current;
+    if (!current) return;
+    const travel = rawTravel.current + scrollX.current - scrollAtStart.current;
+    liftX.value = slotX(current.from) - scrollAtStart.current + rawTravel.current;
+    const { lo: min, hi: max } = range.current;
+    const to = Math.max(min, Math.min(max, Math.round(current.from + travel / PITCH)));
+    if (to === current.to) return;
+    dragRef.current = { from: current.from, to };
+    setDrag(dragRef.current);
+    Haptics.selectionAsync().catch(() => {});
+  };
+
+  /** One auto-scroll step while the finger sits near an edge, faster the closer. */
+  const edgeScrollTick = () => {
+    if (!dragRef.current) return;
+    const { left, right } = viewport.current;
+    const x = fingerX.current;
+    let step = 0;
+    if (x < left + EDGE_ZONE) step = -EDGE_SPEED * Math.min(1, (left + EDGE_ZONE - x) / EDGE_ZONE);
+    else if (x > right - EDGE_ZONE) step = EDGE_SPEED * Math.min(1, (x - (right - EDGE_ZONE)) / EDGE_ZONE);
+    if (step === 0) return;
+    const max = Math.max(0, contentW.current - viewW.current);
+    const next = Math.max(0, Math.min(max, scrollX.current + step));
+    if (next === scrollX.current) return;
+    scrollX.current = next;
+    scrollRef.current?.scrollTo({ x: next, animated: false });
+    applyDrag();
+  };
+
+  const beginDrag = (i: number, absoluteX: number) => {
+    // One card at a time, and not while the previous one is still landing.
+    if (dragRef.current || landingRef.current) return;
+    frameRef.current?.measureInWindow((x, _y, w) => {
+      viewport.current = { left: x, right: x + w };
+    });
+    liftX.value = slotX(i) - scrollX.current;
+    rawTravel.current = 0;
+    fingerX.current = absoluteX;
+    scrollAtStart.current = scrollX.current;
+    countAtStart.current = count.current;
+    dragRef.current = { from: i, to: i };
+    setDrag(dragRef.current);
+    onDragChange?.(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    stopEdgeScroll();
+    edgeTimer.current = setInterval(edgeScrollTick, EDGE_TICK_MS);
+  };
+
+  const updateDrag = (i: number, translationX: number, absoluteX: number) => {
+    if (dragRef.current?.from !== i) return;
+    rawTravel.current = translationX;
+    fingerX.current = absoluteX;
+    applyDrag();
+  };
+
+  const finishDrop = (from: number, to: number) => {
+    landingTimer.current = null;
+    landingRef.current = false;
+    setDrag(null);
+    setEpoch((e) => e + 1);
+    onDragChange?.(false);
+    if (to !== from && count.current === countAtStart.current) {
+      onReorderRef.current(from, to);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    }
+  };
+
+  const endDrag = (i: number, commit: boolean) => {
+    const current = dragRef.current;
+    if (!current || current.from !== i) return;
+    stopEdgeScroll();
+    dragRef.current = null;
+    // A cancelled drag (the system took the touch) flies back home.
+    const to = commit ? current.to : current.from;
+    if (to !== current.to) setDrag({ from: current.from, to });
+    landingRef.current = true;
+    const target = slotX(to) - scrollX.current;
+    liftX.value = reduceMotion ? target : withTiming(target, { duration: LANDING_MS });
+    landingTimer.current = setTimeout(() => finishDrop(current.from, to), reduceMotion ? 0 : LANDING_MS);
+  };
+
+  /** Where a picture that is NOT in the air sits: those passed step into the hole. */
+  const shiftFor = (i: number) => {
+    if (!drag || drag.from === drag.to || i === drag.from) return 0;
+    if (drag.from < drag.to && i > drag.from && i <= drag.to) return -PITCH;
+    if (drag.from > drag.to && i >= drag.to && i < drag.from) return PITCH;
+    return 0;
+  };
+
+  const dragGesture = (i: number) =>
+    Gesture.Pan()
+      // On the JS thread (it drives React state), and only once the card has
+      // been held: moving first is a scroll of the board or of the page.
+      .runOnJS(true)
+      .enabled(i >= lo && i <= hi && hi > lo)
+      .activateAfterLongPress(LIFT_DELAY_MS)
+      .onStart((e) => beginDrag(i, e.absoluteX))
+      .onUpdate((e) => updateDrag(i, e.translationX, e.absoluteX))
+      .onEnd(() => endDrag(i, true))
+      .onFinalize(() => endDrag(i, false));
+
+  const last = slots.length - 1;
+  return (
+    <View ref={frameRef} collapsable={false}>
+      <ScrollView
+        ref={scrollRef}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        scrollEnabled={drag == null}
+        scrollEventThrottle={16}
+        onScroll={(e) => {
+          scrollX.current = e.nativeEvent.contentOffset.x;
+        }}
+        onLayout={(e) => {
+          viewW.current = e.nativeEvent.layout.width;
+        }}
+        onContentSizeChange={(w) => {
+          contentW.current = w;
+        }}
+        contentContainerStyle={styles.board}
+      >
+        {slots.map((slot, i) => {
+          const stretch = i < last ? stretches[i] : undefined;
+          const dragged = drag?.from === i;
+          return (
+            <View
+              key={`${epoch}:${targetKey(slot.target)}`}
+              style={styles.boardItem}
+            >
+              <GestureDetector gesture={dragGesture(i)}>
+                <View collapsable={false}>
+                  <Card
+                    client={client}
+                    image={slot.image}
+                    title={slot.title}
+                    meta={slot.meta}
+                    aspect={aspect}
+                    strength={slot.strength}
+                    selected={sameTarget(editing, slot.target)}
+                    problem={slot.problem}
+                    approximate={slot.approximate}
+                    dragged={dragged}
+                    shift={shiftFor(i)}
+                    reduceMotion={reduceMotion}
+                    onPress={() => onOpen(slot.target)}
+                    onMove={(delta) => onReorder(i, i + delta)}
+                    canMove={{ earlier: i > lo && i <= hi, later: i >= lo && i < hi }}
+                    onAspect={i === 0 ? onAspect : undefined}
+                  />
+                </View>
+              </GestureDetector>
+              {stretch ? (
+                <Stretch height={h} prompt={stretch.prompt} name={stretch.name} onPress={stretch.onPress} />
+              ) : stretch === null ? (
+                <View style={[styles.stretch, { height: h }]}>
+                  <View style={[styles.stretchLine, { top: h / 2 }]} />
+                </View>
+              ) : null}
+            </View>
+          );
+        })}
+      </ScrollView>
+      {drag && slots[drag.from] && (
+        <LiftedPicture
+          client={client}
+          image={slots[drag.from].image}
+          aspect={aspect}
+          x={liftX}
+          reduceMotion={reduceMotion}
+        />
+      )}
+      <Text style={styles.boardHint}>{t('keyframes.boardHint')}</Text>
+    </View>
+  );
+}
+
+/** Left edge of slot `i`'s card in the board's content (styles.board padding). */
+function slotX(i: number): number {
+  return spacing.md + i * PITCH;
+}
+
+/** The picture in the air, over the board: it follows `x` and lifts a little. */
+function LiftedPicture({
+  client,
+  image,
+  aspect,
+  x,
+  reduceMotion,
+}: {
+  client: ComfyClient;
+  image: string;
+  aspect: number;
+  x: SharedValue<number>;
+  reduceMotion: boolean;
+}) {
+  const styles = useStyles();
+  const { t } = useTranslation();
+  const lift = useSharedValue(0);
+  useEffect(() => {
+    lift.value = reduceMotion ? 0 : withSpring(1, LIFT_SPRING);
+  }, [reduceMotion, lift]);
+  const motion = useAnimatedStyle(() => ({
+    transform: [{ translateX: x.value }, { scale: 1 + LIFT_SCALE * lift.value }],
+  }));
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[styles.cardImage, styles.lifted, { height: cardHeight(aspect) }, motion]}
+    >
+      {image ? (
+        <Image
+          source={{ uri: previewUrl(client, image) }}
+          style={styles.fill}
+          contentFit="cover"
+          cachePolicy="memory-disk"
+          recyclingKey={image}
+        />
+      ) : (
+        <View style={styles.cardEmpty}>
+          <Ionicons name="image-outline" size={20} color={signature.accent} />
+          <Text style={styles.cardEmptyText}>{t('keyframes.pickImage')}</Text>
+        </View>
+      )}
+    </Animated.View>
+  );
+}
+
 function Card({
   client,
   image,
@@ -1117,7 +1648,12 @@ function Card({
   selected,
   problem,
   approximate,
+  dragged,
+  shift,
+  reduceMotion,
   onPress,
+  onMove,
+  canMove,
   onAspect,
 }: {
   client: ComfyClient;
@@ -1129,11 +1665,25 @@ function Card({
   selected: boolean;
   problem: boolean;
   approximate?: boolean;
+  /** Its picture is in the air (LiftedPicture): the card's own is hidden. */
+  dragged: boolean;
+  /** Offset of a picture stepping aside for the one in the air. */
+  shift: number;
+  reduceMotion: boolean;
   onPress: () => void;
+  /** Swaps the picture with its neighbour (the accessible reorder). */
+  onMove: (delta: -1 | 1) => void;
+  canMove: { earlier: boolean; later: boolean };
   onAspect?: (aspect: number) => void;
 }) {
   const styles = useStyles();
   const { t } = useTranslation();
+  const shiftX = useSharedValue(0);
+  useEffect(() => {
+    shiftX.value = reduceMotion ? shift : withTiming(shift, { duration: SHIFT_MS });
+  }, [shift, reduceMotion, shiftX]);
+  const motion = useAnimatedStyle(() => ({ transform: [{ translateX: shiftX.value }] }));
+
   const label = [
     t('keyframes.edit', { name: title }),
     meta,
@@ -1143,19 +1693,31 @@ function Card({
   ]
     .filter(Boolean)
     .join(', ');
+  const actions = [
+    ...(canMove.earlier ? [{ name: 'moveEarlier', label: t('keyframes.moveEarlier') }] : []),
+    ...(canMove.later ? [{ name: 'moveLater', label: t('keyframes.moveLater') }] : []),
+  ];
   return (
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [styles.card, pressed && { opacity: 0.8 }]}
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityHint={t('keyframes.reorderHint')}
+      accessibilityActions={actions}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === 'moveEarlier') onMove(-1);
+        else if (e.nativeEvent.actionName === 'moveLater') onMove(1);
+      }}
     >
-      <View
+      <Animated.View
         style={[
           styles.cardImage,
           { height: cardHeight(aspect) },
           selected && styles.cardSelected,
           problem && styles.cardProblem,
+          dragged && styles.hidden,
+          motion,
         ]}
       >
         {image ? (
@@ -1163,7 +1725,7 @@ function Card({
             source={{ uri: previewUrl(client, image) }}
             style={styles.fill}
             contentFit="cover"
-            cachePolicy="disk"
+            cachePolicy="memory-disk"
             recyclingKey={image}
             transition={120}
             onLoad={(e) => onAspect?.(e.source.width / e.source.height)}
@@ -1184,7 +1746,7 @@ function Card({
             <Text style={styles.cardBadgeText}>{strength.toFixed(2)}</Text>
           </View>
         )}
-      </View>
+      </Animated.View>
       <Text style={styles.cardTitle} numberOfLines={1}>
         {title}
       </Text>
@@ -1258,6 +1820,7 @@ function KeyframeSheet({
   onKey,
   onRematch,
   onRemove,
+  onInsert,
   gallery,
 }: {
   target: Target | null;
@@ -1283,6 +1846,8 @@ function KeyframeSheet({
   onKey: (id: string, patch: Partial<KeyframeValue>) => void;
   onRematch: (id: string) => void;
   onRemove: (id: string) => void;
+  /** Adds pictures right after this image (before it, for the last one). */
+  onInsert: (target: Target) => void;
   gallery: ReactNode;
 }) {
   const styles = useStyles();
@@ -1493,6 +2058,14 @@ function KeyframeSheet({
                   busy={busy}
                 />
               )}
+            </View>
+            <View style={styles.actionsRow}>
+              <SheetButton
+                icon="add"
+                label={t(shown.kind === 'last' ? 'keyframes.insertBefore' : 'keyframes.insertAfter')}
+                onPress={() => onInsert(shown)}
+                busy={busy}
+              />
             </View>
 
             {key && range && (
@@ -1864,6 +2437,13 @@ const useStyles = makeStyles((colors) => ({
     flexDirection: 'row',
     alignItems: 'flex-start',
   },
+  boardHint: {
+    marginTop: spacing.xs,
+    paddingHorizontal: spacing.md,
+    color: signature.textMuted,
+    fontFamily: typography.ui,
+    fontSize: typography.sizes.xs,
+  },
   card: {
     width: CARD_W,
     gap: 2,
@@ -1884,6 +2464,17 @@ const useStyles = makeStyles((colors) => ({
   cardProblem: {
     borderWidth: 2,
     borderColor: signature.danger,
+  },
+  // The picture in the air, over the board (LiftedPicture).
+  lifted: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    borderWidth: 2,
+    borderColor: signature.accent,
+  },
+  hidden: {
+    opacity: 0,
   },
   cardEmpty: {
     flex: 1,
