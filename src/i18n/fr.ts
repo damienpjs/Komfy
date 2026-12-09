@@ -899,8 +899,6 @@ export default {
     placed_other: '{{count}} images placées : {{frames}}',
     frameN: 'frame {{frame}}',
     endError: '{{name}} : {{error}}',
-    endTaken_one: '1 image tombe sur une extrémité déjà remplie : placée dans le plus grand espace libre',
-    endTaken_other: '{{count}} images tombent sur des extrémités déjà remplies : placées dans les plus grands espaces libres',
     notInSource_one: '1 image ne vient pas du clip source : placée dans le plus grand espace libre',
     notInSource_other: '{{count}} images ne viennent pas du clip source : placées dans les plus grands espaces libres',
     lookupFailed_one: '1 image introuvable faute de réponse de la source : placée dans le plus grand espace libre',

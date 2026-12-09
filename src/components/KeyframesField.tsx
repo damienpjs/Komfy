@@ -12,11 +12,13 @@
  *
  * Adding pictures (Photos or the Komfy gallery, several at once): with a
  * source clip, each one is looked up in it (GET /komfy/frame-match) and lands
- * on the frame it was grabbed from, a retouched face notwithstanding; a
- * picture of the first or last frames fills that end image when it is empty,
- * and joins the keyframes otherwise. Without a source, pictures fill the
- * widest gaps. From an image's edit sheet, pictures go right after it
- * instead, spread over the stretch that follows.
+ * on the frame it was grabbed from, a retouched face notwithstanding. It is
+ * always a keyframe, a frame of the clip's very start or end included: the
+ * first and last images are set from their own card, never guessed. It is
+ * never moved either: one landing too close to another image gets the usual
+ * tooClose flag, which holds the launch until it is moved by hand. Without a
+ * source, pictures fill the widest gaps. From an image's edit sheet, pictures
+ * go right after it instead, spread over the stretch that follows.
  *
  * Lookups and uploads take seconds while the timeline stays editable: every
  * write after an await goes through `latest` (the value of the last render)
@@ -71,7 +73,6 @@ import {
   emptyKeyframes,
   frameSeconds,
   freeFrame,
-  KEYFRAME_MIN_GAP,
   keyProblems,
   moveRange,
   newKeyId,
@@ -235,9 +236,7 @@ export function KeyframesField({ field, values, errors, onChange, onDragChange }
   }
 
   const room = field.maxKeys - keys.length;
-  // With a source, a picture may fill an empty end image: one more for each.
-  const endRoom = value.source ? (firstImage === '' ? 1 : 0) + (lastImage === '' ? 1 : 0) : 0;
-  const pickLimit = Math.max(1, room + endRoom);
+  const pickLimit = Math.max(1, room);
 
   // ---- Picking and uploading ------------------------------------------
 
@@ -312,14 +311,12 @@ export function KeyframesField({ field, values, errors, onChange, onDragChange }
   /** One toast for an addition: where the pictures went, and what did not go. */
   const report = ({
     placed,
-    endTaken = 0,
     unmatched = 0,
     lookupFailed = 0,
     dropped = 0,
     failedBefore = 0,
   }: {
     placed: string[];
-    endTaken?: number;
     unmatched?: number;
     lookupFailed?: number;
     dropped?: number;
@@ -329,7 +326,6 @@ export function KeyframesField({ field, values, errors, onChange, onDragChange }
     if (placed.length > 0) {
       parts.push(t('keyframes.placed', { count: placed.length, frames: placed.join(', ') }));
     }
-    if (endTaken > 0) parts.push(t('keyframes.endTaken', { count: endTaken }));
     if (unmatched > 0) parts.push(t('keyframes.notInSource', { count: unmatched }));
     if (lookupFailed > 0) parts.push(t('keyframes.lookupFailed', { count: lookupFailed }));
     if (dropped > 0) parts.push(t('keyframes.dropped', { count: dropped, max: field.maxKeys }));
@@ -357,8 +353,6 @@ export function KeyframesField({ field, values, errors, onChange, onDragChange }
       }
       const added: KeyframeValue[] = [];
       const approxIds: string[] = [];
-      const filled: ('first' | 'last')[] = [];
-      let endTaken = 0;
       let unmatched = 0;
       let lookupFailed = 0;
       let dropped = 0;
@@ -370,53 +364,25 @@ export function KeyframesField({ field, values, errors, onChange, onDragChange }
           dropped += names.length - i;
           break;
         }
-        let frame: number | null = null;
-        let approximate = false;
-        let offEnd = false;
         if (found === 'unmatched') unmatched++;
         else if (found === 'failed') lookupFailed++;
-        else if (found) {
-          const end =
-            found.frame < KEYFRAME_MIN_GAP
-              ? 'first'
-              : found.frame > n - 1 - KEYFRAME_MIN_GAP
-                ? 'last'
-                : null;
-          if (end) {
-            const empty =
-              (end === 'first' ? latest.current.firstImage : latest.current.lastImage) === '';
-            if (empty && !filled.includes(end)) {
-              // Written at once: what the end held is read just above.
-              onChange(end === 'first' ? field.ends.first : field.ends.last, name);
-              filled.push(end);
-              continue;
-            }
-            offEnd = true;
-          } else {
-            frame = found.frame;
-            approximate = found.approximate;
-          }
-        }
+        const match = found !== null && typeof found === 'object' ? found : null;
         const existing = [...latest.current.value.keys, ...added];
-        frame ??= freeFrame(existing, n);
+        // Where it was found, even within KEYFRAME_MIN_GAP of another image:
+        // keyProblems flags it and the launch waits until it is moved.
+        const frame = match ? match.frame : freeFrame(existing, n);
         if (existing.length >= field.maxKeys || frame == null) {
           dropped++;
           continue;
         }
-        if (offEnd) endTaken++;
         const id = newKeyId();
-        if (approximate) approxIds.push(id);
+        if (match?.approximate) approxIds.push(id);
         added.push({ id, image: name, frame, strength: DEFAULT_KEY_STRENGTH, prompt: '' });
       }
       if (added.length > 0) writeKeys((ks) => [...ks, ...added]);
       if (approxIds.length > 0) setApprox((s) => new Set([...s, ...approxIds]));
       report({
-        placed: [
-          ...(filled.includes('first') ? [t('keyframes.first')] : []),
-          ...sortKeys(added).map((k) => t('keyframes.frameN', { frame: k.frame })),
-          ...(filled.includes('last') ? [t('keyframes.last')] : []),
-        ],
-        endTaken,
+        placed: sortKeys(added).map((k) => t('keyframes.frameN', { frame: k.frame })),
         unmatched,
         lookupFailed,
         dropped,
@@ -537,7 +503,7 @@ export function KeyframesField({ field, values, errors, onChange, onDragChange }
   };
 
   const addFrom = () => {
-    if (room <= 0 && endRoom === 0) {
+    if (room <= 0) {
       showToast(t('keyframes.tooMany', { count: field.maxKeys }), 'error');
       return;
     }
