@@ -545,6 +545,8 @@ export default {
       ref1: 'Reference 1 (<image_2>)',
       ref2: 'Reference 2 (<image_3>)',
       ref3: 'Reference 3 (<image_4>)',
+      sizeNotice:
+        'The result is about 1 MP: a large photo comes back smaller. To retouch part of a large photo at full resolution, use the Zone mode.',
       refHint: 'Optional: an object, a person or a style to bring in. Name it in the instruction by its tag',
     },
     fibo2Zone: {
