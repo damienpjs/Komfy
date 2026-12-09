@@ -555,11 +555,11 @@ export default {
     },
     fibo2Zone: {
       name: "Retouche d'une zone (FIBO 2)",
-      description: "Retoucher une zone peinte d'une photo de toute taille, le reste de la photo ne change pas",
+      description: "Ajouter ou remplacer quelque chose dans une zone peinte d'une photo de toute taille, en pleine résolution",
       mask: 'Zone à retoucher',
-      maskHint: "Peindre la partie à changer. Le résultat est recollé avec un peu de contexte autour de la zone, tel que le montre l'aperçu en direct",
-      promptPlaceholder: 'ex. un banc en bois, vide…',
-      promptHint: 'Décrire ce que la zone doit montrer une fois finie',
+      maskHint: "Peindre là où il faut ajouter ou remplacer quelque chose. Le modèle ne voit plus ce qui est sous la peinture, et tout le rectangle autour de la zone est redessiné puis recollé, tel que le montre l'aperçu en direct",
+      promptPlaceholder: 'ex. ajouter un banc en bois vide…',
+      promptHint: "Écrire le changement comme une consigne (« Ajoute… », « Remplace cette zone par… »). Pour modifier ce qui existe déjà (une couleur, une pose, un regard), utiliser la retouche rapide sur la photo entière",
       padding: 'Contexte',
       paddingHint:
         'Contexte autour de la zone, en pixels de la photo. Plus de contexte aide le modèle à raccorder la scène, au prix du détail dans la zone',

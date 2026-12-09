@@ -551,11 +551,11 @@ export default {
     },
     fibo2Zone: {
       name: 'Zone edit (FIBO 2)',
-      description: 'Retouch a painted zone of a photo of any size, the rest of the photo stays as it was',
+      description: 'Add or replace something in a painted zone of a photo of any size, at full resolution',
       mask: 'Zone to retouch',
-      maskHint: 'Paint over the area to change. The result is pasted back with some context around the zone, as the live preview shows it',
-      promptPlaceholder: 'e.g. a wooden bench, empty…',
-      promptHint: 'Describe what the zone should show once finished',
+      maskHint: 'Paint where something must be added or replaced. The model no longer sees what is under the paint, and the whole rectangle around the zone is redrawn and pasted back, as the live preview shows it',
+      promptPlaceholder: 'e.g. add an empty wooden bench…',
+      promptHint: 'Write the change as an instruction ("Add…", "Replace this area with…"). To change something already there (a color, a pose, a gaze), use Quick edit on the whole photo',
       padding: 'Context',
       paddingHint:
         'Context around the zone, in photo pixels. More context helps the model match the scene, at the cost of detail in the zone',
