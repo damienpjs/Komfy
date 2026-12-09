@@ -157,6 +157,7 @@ export const fibo2Edit: WorkflowManifest = {
   name: 'wf.fibo2Edit.name',
   description: 'wf.fibo2Edit.description',
   icon: 'edit',
+  notice: 'wf.fibo2Edit.sizeNotice',
   graph,
   saveNodeId: '11',
   fields: [

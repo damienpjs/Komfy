@@ -747,6 +747,12 @@ export interface WorkflowManifest {
    * videos, ×2 takes). Absent = 'image'.
    */
   output?: OutputKind;
+  /**
+   * i18n key of an informative note shown under the description, in a blue
+   * info panel: something worth knowing before launching, not a problem
+   * (e.g. the whole-image FIBO edit returns about 1 MP).
+   */
+  notice?: string;
   /** Graph in API format (Save (API Format)), never mutated directly. */
   graph: PromptGraph;
   fields: WorkflowField[];

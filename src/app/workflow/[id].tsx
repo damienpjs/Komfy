@@ -39,6 +39,7 @@ import { OutputDirPicker } from '../../components/OutputDirPicker';
 import { CountSheet, BATCH_MAX } from '../../components/CountSheet';
 import { FamilySwitch } from '../../components/FamilySwitch';
 import { FieldHint } from '../../components/FieldHint';
+import { InfoNote } from '../../components/InfoNote';
 import { LaunchBar, type PreflightItem } from '../../components/LaunchBar';
 import { PresetBar } from '../../components/PresetBar';
 import { PresetNameDialog } from '../../components/PresetNameDialog';
@@ -595,6 +596,8 @@ export default function WorkflowLaunchScreen() {
         automaticallyAdjustKeyboardInsets
       >
         <Text style={styles.description}>{t(manifest.description)}</Text>
+
+        {manifest.notice && <InfoNote text={t(manifest.notice)} />}
 
         <FamilySwitch manifest={manifest} values={values} />
 

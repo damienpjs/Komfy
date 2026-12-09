@@ -51,6 +51,9 @@ const dark = {
   dangerSoft: '#33201e',
   warning: '#ebb551',
   warningSoft: '#30271a',
+  // Information, never a problem: 7.9:1 on infoSoft, body text 13.6:1
+  info: '#8fbcf5',
+  infoSoft: '#1b2532',
 
   // Native controls
   switchThumb: '#ffffff',
@@ -95,6 +98,8 @@ const light: Palette = {
   dangerSoft: '#fae8e5',
   warning: '#8a5200',
   warningSoft: '#faf0d9',
+  info: '#1d5ca6', // 5.8:1 on infoSoft, body text 15.4:1
+  infoSoft: '#e7eff9',
 
   switchThumb: '#ffffff',
   tabPill: '#181b1e',
