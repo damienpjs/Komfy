@@ -39,7 +39,7 @@ Server side:
   `models/text_encoders/` and `vae/flux2-vae.safetensors` in `models/vae/`.
   Take the bf16 files, not the `int8_convrot` ones (NVIDIA kernels). The
   weights are under CC BY-NC 4.0: non-commercial use only;
-- **Custom nodes** (the Workflows screen flags any that are missing):
+- **Custom nodes** (the Create screen flags any that are missing):
   - [ComfyUI-Impact-Pack](https://github.com/ltdrdata/ComfyUI-Impact-Pack)
     and [Impact-Subpack](https://github.com/ltdrdata/ComfyUI-Impact-Subpack)
     — Detect & Replace, Draw & Replace and Inpaint (detection,
@@ -392,7 +392,9 @@ skill walks through these steps and checks the graph against the live
    pad and restore nodes from one geometry plan (`outpaint.ts`).
    User-facing manifest strings are i18n keys — add them to
    [src/i18n/en.ts](./src/i18n/en.ts) and [fr.ts](./src/i18n/fr.ts).
-3. Register it in [src/workflows/index.ts](./src/workflows/index.ts).
+3. Register it in [src/workflows/index.ts](./src/workflows/index.ts), and
+   give it an entry in one of the engine cards of
+   [src/workflows/catalog.ts](./src/workflows/catalog.ts).
 4. Check the `class_type`s and model filenames against the real server's
    `GET /object_info` (rule: never guess).
 5. `npm test`: the new manifest joins the per-workflow tests (validation,
@@ -400,10 +402,23 @@ skill walks through these steps and checks the graph against the live
 
 Bonus: an embedded workflow automatically becomes **remixable** — the
 gallery's "Create a variant" button matches images generated with it
-(even with different node IDs) and pre-fills the form. The Workflows
-screen also checks every workflow against the connected server
-(`/object_info/{NodeName}`): cards whose custom nodes or model files are
-missing get a warning badge listing exactly what to install.
+(even with different node IDs) and pre-fills the form.
+
+The Create tab opens on four engine cards: Krea 2, FIBO 2.0, LTX 2.5 and
+Voice. A card with several workflows opens its engine screen, one row per
+workflow (a family such as Repaint a zone reopens on its last-used mode); a
+card with a single workflow opens it directly. Every workflow is checked
+against the connected server (`/object_info/{NodeName}`): a card says when
+some or all of its workflows miss a custom node or a model file, and each
+row names exactly what to install. Cards and rows stay tappable, since
+`POST /prompt` remains the final judge.
+
+When a job runs on another engine than the previous one, the app first
+calls `POST /free` so ComfyUI unloads the previous engine's models between
+the two jobs. Without it, ComfyUI 0.45.5 keeps them until the new ones are
+loaded and the Mac swaps (measured: a Krea 2 render after FIBO 2.0 took
+233 s instead of 140 s). With a mixed queue already waiting, the unload
+happens after the running job rather than right before the new one.
 
 ## Tests and CI
 
@@ -483,7 +498,7 @@ project.
 
 ```
 komfy/
-├── src/app/              # screens (Expo Router): (tabs)/queue·workflows·library·settings, workflow/[id], ws-log, comfy-console
+├── src/app/              # screens (Expo Router): (tabs)/index (Create)·activity·library·settings, engine/[key], workflow/[id], ws-log, comfy-console
 ├── src/api/              # client.ts, supervisor.ts, ws.ts (WebSocket), types.ts, queryClient.ts
 ├── src/i18n/             # i18next setup + en/fr dictionaries (default: English)
 ├── src/workflows/        # manifests + frozen API graphs, patch.ts, match.ts (remix), requeue.ts, requirements.ts (availability)

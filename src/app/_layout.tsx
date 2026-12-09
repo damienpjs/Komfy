@@ -98,6 +98,7 @@ function AppShell() {
             name="workflow/[id]"
             options={{ title: t('nav.workflow') }}
           />
+          <Stack.Screen name="engine/[key]" options={{ title: t('nav.engine') }} />
           <Stack.Screen name="ws-log" options={{ title: t('nav.wsLog') }} />
           <Stack.Screen
             name="comfy-console"

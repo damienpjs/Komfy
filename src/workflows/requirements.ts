@@ -399,3 +399,34 @@ export function checkAvailability(
     missingValues,
   };
 }
+
+/** Missing requirements over the workflows of one Create card. */
+export interface EngineAvailability {
+  /** Workflows of the card. */
+  total: number;
+  /** Workflows with something missing (ok === false). */
+  unavailable: number;
+  /** First missing node or file found, in card order. */
+  firstMissing?: string;
+}
+
+/**
+ * Aggregate of checkAvailability over a card's manifests. undefined while
+ * availability is unknown (loading, server unreachable): nothing is flagged
+ * then, the same rule as useAvailability.
+ */
+export function engineAvailability(
+  manifestIds: string[],
+  availability: Record<string, WorkflowAvailability> | undefined,
+): EngineAvailability | undefined {
+  if (!availability) return undefined;
+  let unavailable = 0;
+  let firstMissing: string | undefined;
+  for (const id of manifestIds) {
+    const check = availability[id];
+    if (!check || check.ok) continue;
+    unavailable += 1;
+    firstMissing ??= check.missingNodes[0] ?? check.missingValues[0]?.value;
+  }
+  return { total: manifestIds.length, unavailable, firstMissing };
+}
