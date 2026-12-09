@@ -1,6 +1,6 @@
 /**
  * FIBO 2.0 quick edit, painted zone: retouch an area of a photo of any size
- * at constant memory, the rest of the photo left untouched.
+ * at constant memory; only the crop around the zone is pasted back.
  *
  * TextEncodeFibo2 has no mask input. Bria's pipeline (and mflux) handle a
  * mask by binarizing it at 128 and filling the zone with mid grey before
@@ -18,10 +18,19 @@
  * 12 TextEncodeFibo2 on that single image, width/height wired to the crop's
  *    exact size so the node neither scales nor crops it;
  * 13 KSampler (Turbo) → 14 VAEDecode;
- * 15 GrowMask (12 px) → 16 MaskToImage → 17 ImageBlur → 18 ImageToMask:
- *    the paste mask, a little larger than the zone with a soft edge;
+ * 15 SolidMask over the whole crop → 16 FeatherMask (24 px ramp on each
+ *    side): the paste mask;
  * 19 ImageUncropByMask (KJNodes): the render stretched back to the crop's
  *    box and blended into the ORIGINAL photo through that mask → 20 Save.
+ *
+ * Why the whole crop and not just the zone: the live preview shows the
+ * render of the whole crop, and an edit that moves things (a head turning)
+ * spills past the painted zone. Pasting only the zone kept the old face
+ * outside it and left fragments of the new one inside (Dec. 2026). Pasting
+ * the crop gives what the preview showed. Cost: inside the rectangle the
+ * pixels are FIBO's (about 1 MP, stretched back), so on a large photo with
+ * fine detail around the zone the rectangle is slightly softer; for a sky
+ * or a plain background nothing shows.
  *
  * Settings not to "fix":
  *  - max_crop_resolution must stay at least the long side of the photos,
@@ -30,15 +39,15 @@
  *  - The crop is stretched to its target size and the uncrop stretches it
  *    back by the same box: the alignment holds to the pixel.
  *
- * The result is at the source's resolution; outside the zone and its fade,
- * the pixels are the original ones.
+ * The result is at the source's resolution; outside the crop and its 24 px
+ * fade, the pixels are the original ones.
  *
  * Validated against /object_info of the server (ComfyUI 0.45.5, KJNodes):
  * ImageCropByMaskAndResize (outputs images, masks, bbox), ImageUncropByMask
  * (destination, source, mask, bbox), GetImageSize (width, height,
  * batch_size), ThresholdMask, SolidMask, MaskToImage, ImageCompositeMasked
- * (mask optional), GrowMask, ImageBlur (blur_radius ≤ 31, sigma ≤ 10),
- * ImageToMask, LoadImageMask; INT inputs fed by links.
+ * (mask optional), FeatherMask (left, top, right, bottom), LoadImageMask;
+ * INT inputs fed by links.
  */
 
 import type { PromptGraph } from '../api/types';
@@ -122,31 +131,21 @@ const graph: PromptGraph = {
     _meta: { title: 'VAE Decode' },
   },
   '15': {
-    class_type: 'GrowMask',
-    inputs: { mask: ['8', 0], expand: 12, tapered_corners: true },
-    _meta: { title: 'Paste mask: grow' },
+    class_type: 'SolidMask',
+    inputs: { value: 1, width: ['7', 0], height: ['7', 1] },
+    _meta: { title: 'Paste mask: the whole crop' },
   },
   '16': {
-    class_type: 'MaskToImage',
-    inputs: { mask: ['15', 0] },
-    _meta: { title: 'Paste mask as image' },
-  },
-  '17': {
-    class_type: 'ImageBlur',
-    inputs: { image: ['16', 0], blur_radius: 8, sigma: 4 },
-    _meta: { title: 'Paste mask: soft edge' },
-  },
-  '18': {
-    class_type: 'ImageToMask',
-    inputs: { image: ['17', 0], channel: 'red' },
-    _meta: { title: 'Paste mask' },
+    class_type: 'FeatherMask',
+    inputs: { mask: ['15', 0], left: 24, top: 24, right: 24, bottom: 24 },
+    _meta: { title: 'Paste mask: soft rectangle edge' },
   },
   '19': {
     class_type: 'ImageUncropByMask',
     inputs: {
       destination: ['4', 0],
       source: ['14', 0],
-      mask: ['18', 0],
+      mask: ['16', 0],
       bbox: ['6', 2],
     },
     _meta: { title: 'Paste the zone back into the original' },

@@ -551,9 +551,9 @@ export default {
     },
     fibo2Zone: {
       name: 'Zone edit (FIBO 2)',
-      description: 'Retouch a painted zone of a photo of any size, the rest stays untouched',
+      description: 'Retouch a painted zone of a photo of any size, the rest of the photo stays as it was',
       mask: 'Zone to retouch',
-      maskHint: 'Paint over the area to change. Only this zone and its soft edge are pasted back',
+      maskHint: 'Paint over the area to change. The result is pasted back with some context around the zone, as the live preview shows it',
       promptPlaceholder: 'e.g. a wooden bench, empty…',
       promptHint: 'Describe what the zone should show once finished',
       padding: 'Context',
