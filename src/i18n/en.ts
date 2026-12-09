@@ -891,8 +891,6 @@ export default {
     placed_other: '{{count}} images placed: {{frames}}',
     frameN: 'frame {{frame}}',
     endError: '{{name}}: {{error}}',
-    endTaken_one: '1 image falls on an end image already set: placed in the widest gap',
-    endTaken_other: '{{count}} images fall on end images already set: placed in the widest gaps',
     notInSource_one: '1 image is not from the source clip: placed in the widest gap',
     notInSource_other: '{{count}} images are not from the source clip: placed in the widest gaps',
     lookupFailed_one: '1 could not be looked up in the source: placed in the widest gap',
