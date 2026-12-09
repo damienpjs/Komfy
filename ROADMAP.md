@@ -9,8 +9,8 @@ Mobile remote (iOS/Android) for the local ComfyUI pipeline (reference machine: M
 
 - **MVP (Sprints 1–5) shipped**, minus the on-device journeys and the first EAS Update publish, still open below.
 - **20 embedded workflows** behind four engine cards on the Create screen: Krea 2, FIBO 2.0 (quick edit), LTX 2.5 and Voice (VoxCPM2). Full list in [Workflow catalogue](#workflow-catalogue).
-- **Post-MVP shipped**: the supervisor (remote on/off, live console, QR pairing), video and voice through out-of-process nodes (`komfy-ltx-mlx`, `komfy-voxcpm`, `komfy-faces`), the two-character video upscale, the prompt library and per-workflow presets, light and dark themes.
-- **Removed (2026-12-06)**: runtime workflow import and its manifest editor. Workflows are added as code only, see [Frozen decisions](#frozen-decisions).
+- **Post-MVP shipped**: the supervisor (remote on/off, live console, QR pairing), video and voice through out-of-process nodes (`komfy-ltx-mlx`, `komfy-voxcpm`, `komfy-faces`), the two-character video upscale, per-workflow presets, light and dark themes.
+- **Removed**: runtime workflow import and its manifest editor (2026-12-06), workflows are added as code only; prompt writing (`text2prompt`, `krea2-img2prompt`) and the prompt library (2026-12-09). See [Frozen decisions](#frozen-decisions).
 - **Daily install**: native Release build on the iPhone (`npm run native`, free personal team). The Expo Go + EAS Update path is documented but was never configured.
 - **`main` lags behind**: last merge 2026-09-14 (PR #12), 120 commits on `develop` since.
 
@@ -228,7 +228,7 @@ Proposed order, as of 2026-12-06.
 
 ## Out of MVP scope (v2 backlog)
 
-~~Image upload into the gallery~~ (done — upload into `input`, now a browsable gallery root alongside `output`) · ~~emptying the trash from the app~~ (done — Settings → Empty trash, permanent, with a file-count/size confirmation) · restoring files from the trash (batch and/or individual) · ~~workflow editing in the app~~ (shipped 2026-07-17 for imported workflows, removed with the runtime import on 2026-12-06) · remote push notifications · multi-server · enriched history with generation parameters · relaunching a job from the history · remixing images whose workflow is not embedded in the app (raw graph re-queue) · ~~server capability check~~ (done 2026-07-16 — Workflows cards flag missing custom nodes/model files against `/object_info/{NodeName}`, cf. api-notes; first step of the "generic app" track) · ~~model choice from the server's installed files~~ (done 2026-07-16 — `model` field kind fed by the target's `/object_info` enum, family `filter`, per-workflow `remember`; the KREA2 workflows' UNet is now pickable) · ~~runtime workflow import~~ (shipped 2026-07-17, removed 2026-12-06: see the Workflows decision in [Frozen decisions](#frozen-decisions)).
+~~Image upload into the gallery~~ (done — upload into `input`, now a browsable gallery root alongside `output`) · ~~emptying the trash from the app~~ (done — Settings → Empty trash, permanent, with a file-count/size confirmation) · restoring files from the trash (batch and/or individual) · ~~workflow editing in the app~~ (shipped 2026-07-17 for imported workflows, removed with the runtime import on 2026-12-06) · remote push notifications · multi-server · enriched history with generation parameters · relaunching a job from the history · remixing images whose workflow is not embedded in the app (raw graph re-queue) · ~~server capability check~~ (done 2026-07-16 — Workflows cards flag missing custom nodes/model files against `/object_info/{NodeName}`, cf. api-notes) · ~~model choice from the server's installed files~~ (done 2026-07-16 — `model` field kind fed by the target's `/object_info` enum, family `filter`, per-workflow `remember`; the KREA2 workflows' UNet is now pickable) · ~~runtime workflow import~~ (shipped 2026-07-17, removed 2026-12-06: see the Workflows decision in [Frozen decisions](#frozen-decisions)).
 
 ## Frozen decisions
 
@@ -238,8 +238,8 @@ Proposed order, as of 2026-12-06.
 | Network   | Tailscale only (bind to the Tailscale IP, never 0.0.0.0, never internet exposure)           |
 | Backend   | None — native ComfyUI API only                                                              |
 | Workflows | Embedded (API JSON + manifest), added as code. The runtime import (paste an API graph, fields inferred on the phone) was removed on 2026-12-06: its inference knew only core nodes (`CLIPTextEncode`, `SaveImage`, model-only LoRA chains), so it found no prompt on half of Komfy's own graphs and no output node on any video graph, and a value shared by several nodes (a size, a seed) was patched into one of them only |
-| Gallery   | Read via `/internal/files` + `/view` (+ komfy-listing extension) — Images half of the Library tab |
-| Prompts   | Generated prompts kept phone-side (AsyncStorage), never sent to the server. Sibling of the gallery under the Library tab, never a fake root inside its file tree: that tree mirrors real server folders and blanks out when the server is unreachable, which would take the local prompts down with it |
+| Gallery   | Read via `/internal/files` + `/view` (+ komfy-listing extension), the whole Library tab |
+| Prompts   | Written by the user, never generated by the app. The Ollama prompt-writing workflows and the phone-side prompt library were removed on 2026-12-09: a side path that crowded the Create screen, which now opens on the four engine cards; the Library tab opens straight on the gallery |
 | Video (LTX 2.5) | Run through MLX out of process: the `komfy-ltx-mlx` custom node calls the `ltx-2-mlx` CLI, so ComfyUI stays the single backend (queue, history, gallery, remix). LTX 2.5 on PyTorch MPS is ~16× slower. Distilled mode only: with a character LoRA the CFG modes (two-stage, HQ, one-stage) spoke in voice-over with mannered gestures, so they were removed with the LTX 2.3 GGUF workflow (2026-11-21); final quality comes from the x2 video upscale |
 | Voice (VoxCPM2) | Same out-of-process pattern as the video node: the `komfy-voxcpm` node runs VoxCPM2 in its own virtualenv and returns an mp4 (waveform over the speech, recipe embedded), so a generated voice goes through the gallery, remix and "Use in" like a clip, into the talking video or back as the tone of the next line. One engine for every language (30, detected from the text) and two ways to set the tone: an emotion turned into a short instruction, or a tone clip that VoxCPM2 continues. Picked on a 2026-11-25 bench against CosyVoice3 and Zonos, two French voices rated by ear: best as instructed emotions, and every tone-clip take rated good or top. A clip from another speaker keeps its own timbre unless converted first, hence the optional CosyVoice3 voice conversion (CPU, about 30 s). The `engine` combo lists VoxCPM2 only when its virtualenv and weights are found, so the app's /object_info check dims the entry when it is missing |
 | Several characters (video) | One x2 upscale per character LoRA, then each face merged from its own pass (`komfy-faces`, recognition against a reference photo). ltx-2-mlx fuses every LoRA into the weights, so one LoRA per character in a single pass drifts every face toward every character; measured 2026-11-28, each LoRA kept its own face and damaged the other |
@@ -250,7 +250,7 @@ Curated tree, detailed in the README §Structure.
 
 ```
 komfy/
-├── src/app/              # screens (Expo Router): tabs create · activity · library · settings, then workflow/[id], prompts, comfy-console
+├── src/app/              # screens (Expo Router): tabs create · activity · library · settings, then engine/[key], workflow/[id], comfy-console
 ├── src/api/              # client.ts, supervisor.ts, ws.ts, types.ts
 ├── src/workflows/        # manifests + frozen API graphs, catalog, patch, match (remix)
 ├── src/store/ · hooks/ · components/ · i18n/ · theme/ · utils/
