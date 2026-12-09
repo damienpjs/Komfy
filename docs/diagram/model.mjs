@@ -19,7 +19,7 @@ export default {
       desc: "Create, Activity, Library, Settings.\nForms built from manifests,\nremix from an image's recipe.",
       meta: "App: Expo SDK 54, React Native 0.81" },
     { kind: "component", x: 84, y: 886, w: 200, h: 140, icon: "si:typescript:#4F8FE0", name: "Workflows",
-      desc: "18 frozen API graphs.\nPatches form values in,\nmatches a recipe back.", meta: "Component: src/workflows" },
+      desc: "20 frozen API graphs.\nPatches form values in,\nmatches a recipe back.", meta: "Component: src/workflows" },
     { kind: "store", x: 304, y: 876, w: 200, h: 150, icon: "glyph:database:#6F8BFF", name: "Phone store",
       desc: "Settings and\nform presets", meta: "Store: AsyncStorage" },
     { kind: "app", x: 912, y: 373, w: 280, h: 466, icon: "si:python:#FFD43B", name: "ComfyUI",

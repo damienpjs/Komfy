@@ -51,6 +51,7 @@ export default {
       create: { name: 'Create an image', description: 'From a prompt' },
       transform: { name: 'Transform an image', description: 'Rework an image, adjustable denoise' },
       edit: { name: 'Edit by instruction', description: 'Describe the change, no mask' },
+      quickEdit: { name: 'Quick edit', description: 'An instruction or a zone, even on a large photo' },
       depth: { name: 'Guide by depth', description: 'A photo’s layout, new content' },
       repaint: { name: 'Repaint a zone', description: 'Paint, then regenerate: 3 methods' },
       detect: { name: 'Detect & replace', description: 'Faces, hands or people, one prompt per zone' },
@@ -71,6 +72,8 @@ export default {
       oneCharacter: 'Solo',
       cast: 'Duo',
       facesOnly: 'Faces only',
+      wholeImage: 'Whole image',
+      zone: 'Zone',
     },
   },
   nav: {
@@ -523,6 +526,28 @@ export default {
         'Band along the edge of the area that the model redraws to hide the join, in working pixels. 32 is the trained value',
       samplerHint:
         'Keep euler: SDE samplers (er_sde, dpmpp_sde…) break the link with the rest of the image',
+    },
+    fibo2Edit: {
+      name: 'Quick edit (FIBO 2)',
+      description: 'An instruction applied to the whole photo, result at about 1 MP',
+      promptPlaceholder: 'e.g. replace the sky with a sunset…',
+      promptHint:
+        'Describe the change. The source is <image_1>, the references follow in order: <image_2>, <image_3>, <image_4>',
+      ref1: 'Reference 1 (<image_2>)',
+      ref2: 'Reference 2 (<image_3>)',
+      ref3: 'Reference 3 (<image_4>)',
+      refHint: 'Optional: an object, a person or a style to bring in. Name it in the instruction by its tag',
+    },
+    fibo2Zone: {
+      name: 'Zone edit (FIBO 2)',
+      description: 'Retouch a painted zone of a photo of any size, the rest stays untouched',
+      mask: 'Zone to retouch',
+      maskHint: 'Paint over the area to change. Only this zone and its soft edge are pasted back',
+      promptPlaceholder: 'e.g. a wooden bench, empty…',
+      promptHint: 'Describe what the zone should show once finished',
+      padding: 'Context',
+      paddingHint:
+        'Context around the zone, in photo pixels. More context helps the model match the scene, at the cost of detail in the zone',
     },
     inpaintDraw: {
       name: 'Inpaint (drawn mask)',

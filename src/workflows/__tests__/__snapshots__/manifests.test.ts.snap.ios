@@ -13,6 +13,31 @@ exports[`face-composite patches every field onto its node 1`] = `
 }
 `;
 
+exports[`fibo2-edit patches every field onto its node 1`] = `
+{
+  "4.image": "image.png",
+  "5.image": "ref1.png",
+  "6.image": "ref2.png",
+  "7.image": "ref3.png",
+  "8.prompt": "prompt from the test",
+  "9.cfg": 5.5,
+  "9.seed": 123456789,
+  "9.steps": 5,
+}
+`;
+
+exports[`fibo2-zone patches every field onto its node 1`] = `
+{
+  "12.prompt": "prompt from the test",
+  "13.cfg": 5.5,
+  "13.seed": 123456789,
+  "13.steps": 5,
+  "4.image": "image.png",
+  "5.image": "clipspace/mask.png [input]",
+  "6.padding": 97,
+}
+`;
+
 exports[`inpaint-draw patches every field onto its node 1`] = `
 {
   "+ komfy_lora_loras_1": {

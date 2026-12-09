@@ -8,7 +8,7 @@ Mobile remote (iOS/Android) for the local ComfyUI pipeline (reference machine: M
 ## Where `develop` stands (2026-12-06)
 
 - **MVP (Sprints 1–5) shipped**, minus the on-device journeys and the first EAS Update publish, still open below.
-- **18 embedded workflows** in 4 catalogue sections: image (Krea 2), zones, frame and resolution, video (LTX 2.5 + VoxCPM2 voice). Full list in [Workflow catalogue](#workflow-catalogue).
+- **20 embedded workflows** in 4 catalogue sections: image (Krea 2, FIBO 2.0 quick edit), zones, frame and resolution, video (LTX 2.5 + VoxCPM2 voice). Full list in [Workflow catalogue](#workflow-catalogue).
 - **Post-MVP shipped**: the supervisor (remote on/off, live console, QR pairing), video and voice through out-of-process nodes (`komfy-ltx-mlx`, `komfy-voxcpm`, `komfy-faces`), the two-character video upscale, the prompt library and per-workflow presets, light and dark themes.
 - **Removed (2026-12-06)**: runtime workflow import and its manifest editor. Workflows are added as code only, see [Frozen decisions](#frozen-decisions).
 - **Daily install**: native Release build on the iPhone (`npm run native`, free personal team). The Expo Go + EAS Update path is documented but was never configured.
@@ -207,7 +207,7 @@ As grouped on the Create screen (`src/workflows/catalog.ts`). Every manifest liv
 
 | Section               | Workflows (manifest id)                                                                                   |
 | --------------------- | --------------------------------------------------------------------------------------------------------- |
-| Image (Krea 2)        | `krea2-text2img`, `krea2-img2img`, `krea2-edit`, `krea2-depth`                                            |
+| Image (Krea 2)        | `krea2-text2img`, `krea2-img2img`, `krea2-edit`, `krea2-depth` · Quick edit (FIBO 2): `fibo2-edit`, `fibo2-zone` |
 | Zones                 | Repaint family: `krea2-anypaint-inpaint`, `krea2-draw-replace`, `inpaint-draw` · Detect: `krea2-faceswap` |
 | Frame and resolution  | `krea2-outpaint`, `krea2-upscale`                                                                         |
 | Video                 | `ltx25-t2v`, `ltx25-i2v`, `ltx25-a2v`, `ltx25-flf` · `voxcpm-voice` · `ltx25-upscale`, `ltx25-cast-upscale`, `face-composite` |

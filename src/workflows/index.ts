@@ -1,6 +1,8 @@
 /** Registry of the embedded workflows (one file per workflow). */
 
 import { faceComposite } from './face-composite';
+import { fibo2Edit } from './fibo2-edit';
+import { fibo2Zone } from './fibo2-zone';
 import { inpaintDraw } from './inpaint-draw';
 import { krea2AnypaintInpaint } from './krea2-anypaint-inpaint';
 import { krea2Depth } from './krea2-depth';
@@ -24,6 +26,8 @@ export const workflows: WorkflowManifest[] = [
   krea2Text2Img,
   krea2Img2Img,
   krea2Edit,
+  fibo2Edit,
+  fibo2Zone,
   ltx25T2v,
   ltx25I2v,
   ltx25A2v,
