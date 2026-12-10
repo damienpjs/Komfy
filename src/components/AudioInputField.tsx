@@ -16,6 +16,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
 import { createClient } from '../api/client';
+import { useExclusivePlayback } from '../hooks/useExclusivePlayback';
 import { usePauseOnUnmount } from '../hooks/usePauseOnUnmount';
 import { useSettings } from '../store/settings';
 import { MIN_TOUCH_TARGET, radii, spacing, typography } from '../theme/tokens';
@@ -140,7 +141,10 @@ export function AudioInputField({ value, onChange, maxSeconds }: Props) {
 
   return (
     <View style={styles.filledRow}>
-      <VoicePlayer value={value} maxSeconds={maxSeconds} />
+      {/* Keyed on the clip: a new take remounts the player, so the old one is
+          paused before release (a source change releases it mid-render,
+          still playing, out of usePauseOnUnmount's reach). */}
+      <VoicePlayer key={value} value={value} maxSeconds={maxSeconds} />
       <View style={styles.actions}>
         <Pressable
           onPress={pickFile}
@@ -205,6 +209,7 @@ function VoicePlayer({ value, maxSeconds }: { value: string; maxSeconds?: number
   const uri = createClient(serverUrl).viewUrl(ref.filename, ref.subfolder, ref.type);
   const player = useVideoPlayer(uri);
   usePauseOnUnmount(player);
+  useExclusivePlayback(player);
   const [playing, setPlaying] = useState(false);
   const [duration, setDuration] = useState(0);
   const [failed, setFailed] = useState(false);
