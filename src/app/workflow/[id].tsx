@@ -743,6 +743,7 @@ export default function WorkflowLaunchScreen() {
               <ImageInputField
                 value={String(values[field.key] ?? '')}
                 onChange={(name) => setValue(field.key, name)}
+                serverPick={field.serverPick}
               />
             )}
 

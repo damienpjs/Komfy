@@ -6,7 +6,9 @@
  *
  * Videos can also come from Photos: uploaded to input/komfy-video under a
  * name never reused (utils/imageUpload.uploadName), then picked like the
- * others.
+ * others. Images can too, with `importPhotos`: uploaded to the input root
+ * like the plain image field (utils/photoUpload). Their import is off by
+ * default, since a caller may offer Photos its own way (keyframes).
  *
  * A limit of 1 picks on tap. A larger one numbers the picks in order and
  * adds them with one button (keyframes).
@@ -34,6 +36,7 @@ import { useSettings } from '../store/settings';
 import { MIN_TOUCH_TARGET, radii, spacing, typography } from '../theme/tokens';
 import { makeStyles, useTheme } from '../theme/theme';
 import { uploadName } from '../utils/imageUpload';
+import { pickAndUploadPhoto } from '../utils/photoUpload';
 import { listDirectory, type LoraDirEntry } from '../utils/pathTree';
 import { ImageThumb } from './ImageThumb';
 import { VIDEO_THUMB_HEIGHT, VideoThumb } from './VideoThumb';
@@ -49,6 +52,8 @@ interface Props {
   visible: boolean;
   kind: 'video' | 'image';
   title: string;
+  /** Offer the Photos chip (default: videos only). It picks one file. */
+  importPhotos?: boolean;
   /** Most files picked at once (default 1: a tap picks and closes). */
   limit?: number;
   /** Listing path of the current value (`output/sub/clip.mp4`), ringed. */
@@ -64,6 +69,7 @@ export function MediaPickerSheet({
   visible,
   kind,
   title,
+  importPhotos = kind === 'video',
   limit = 1,
   current,
   onClose,
@@ -130,6 +136,17 @@ export function MediaPickerSheet({
           : cur,
     );
     Haptics.selectionAsync().catch(() => {});
+  };
+
+  const importPhoto = async () => {
+    try {
+      const name = await pickAndUploadPhoto(serverUrl, t, () => setImporting(true));
+      if (name == null) return;
+      refetch.current().catch(() => {});
+      onPick([`input/${name}`]);
+    } finally {
+      setImporting(false);
+    }
   };
 
   const importVideo = async () => {
@@ -285,16 +302,16 @@ export function MediaPickerSheet({
           ))}
         </ScrollView>
 
-        {(kind === 'video' || folders.length > 0) && (
+        {(importPhotos || folders.length > 0) && (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             style={styles.chipScroll}
             contentContainerStyle={styles.chips}
           >
-            {kind === 'video' && (
+            {importPhotos && (
               <Pressable
-                onPress={importVideo}
+                onPress={kind === 'video' ? importVideo : importPhoto}
                 disabled={importing}
                 accessibilityRole="button"
                 accessibilityState={{ busy: importing, disabled: importing }}

@@ -162,6 +162,7 @@ const fields: WorkflowField[] = [
     hint: 'wf.faceComposite.referenceHint',
     target: { nodeId: REF_1, input: 'image' },
     required: true,
+    serverPick: true,
   },
   {
     kind: 'video',
@@ -178,6 +179,7 @@ const fields: WorkflowField[] = [
     hint: 'wf.faceComposite.referenceHint',
     target: { nodeId: REF_2, input: 'image' },
     required: true,
+    serverPick: true,
   },
   ...compositeFields(COMPOSITE),
 ];

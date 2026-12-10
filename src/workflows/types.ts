@@ -397,6 +397,13 @@ export interface ImageField extends FieldBase {
    * On remix, the missing node is expected, not a mismatch.
    */
   omitWhenEmpty?: boolean;
+  /**
+   * Pick among the server's images (output or input root) as well as in
+   * Photos, through the media picker the video field uses: for a picture
+   * that is usually already on the server, such as a character's face
+   * reference.
+   */
+  serverPick?: boolean;
 }
 
 /**
