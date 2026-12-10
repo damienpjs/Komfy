@@ -1126,6 +1126,7 @@ export default {
     node: 'nœud {{node}}',
     external: 'lancé hors Komfy, pas de suivi fin',
     expandPreview: "Agrandir l'aperçu",
+    openFolder: 'Ouvrir le dossier de destination, {{dir}}',
     livePreviewFinished: 'Génération terminée',
     livePreviewFinishedHint: "L'image finale est maintenant dans la galerie.",
     livePreviewWaiting: 'En attente du prochain aperçu…',

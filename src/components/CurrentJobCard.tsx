@@ -1,8 +1,9 @@
 /**
  * "Running job" card, on the banner surface (same in both themes): live
  * preview thumbnail, workflow, node and step, the percentage large enough
- * to read at arm's length, time left and elapsed, a thick bar, then "Job
- * details" and "Interrupt" (always through the confirmation sheet).
+ * to read at arm's length, time left and elapsed, a thick bar, then the
+ * destination folder (opens it in the gallery), "Job details" and
+ * "Interrupt" (always through the confirmation sheet).
  * Fine-grained progress (%) only exists when the job was queued by Komfy
  * (WS routing by sid); otherwise indeterminate bar + local elapsed time.
  */
@@ -17,8 +18,10 @@ import { etaLabel, formatClock, phaseLabel, useJobProgress } from '../hooks/useJ
 import { jobInfo } from '../hooks/useQueue';
 import { useExecution } from '../store/execution';
 import { useSettings } from '../store/settings';
+import { jobOutputDir } from '../utils/jobOutputDir';
 import { makeStyles } from '../theme/theme';
 import { radii, signature, spacing, typography } from '../theme/tokens';
+import { getWorkflow } from '../workflows';
 import { iconOf } from '../workflows/catalog';
 import { DotGrid } from './DotGrid';
 import { InterruptSheet } from './InterruptSheet';
@@ -35,6 +38,8 @@ interface Props {
   onPress: (entry: QueueEntry) => void;
   /** Tap on the preview thumbnail → full-screen live preview. */
   onPressPreview: () => void;
+  /** Folder button → the gallery on `dir` (root-prefixed, "output/komfy"). */
+  onOpenFolder: (dir: string) => void;
 }
 
 const THUMB = 108;
@@ -46,6 +51,7 @@ export function CurrentJobCard({
   interrupting,
   onPress,
   onPressPreview,
+  onOpenFolder,
 }: Props) {
   const styles = useStyles();
   const [, promptId, graph] = entry;
@@ -55,6 +61,10 @@ export function CurrentJobCard({
   const progress = useJobProgress(promptId);
   const { isOurs, fine, percent } = progress;
   const info = jobInfo(promptId, graph);
+  const outputDir = jobOutputDir(
+    graph,
+    info.manifestId ? getWorkflow(info.manifestId)?.saveNodeId : undefined,
+  );
   const [confirming, setConfirming] = useState(false);
 
   const clock = formatClock(progress.elapsedMs);
@@ -155,6 +165,24 @@ export function CurrentJobCard({
       />
 
       <View style={styles.actions}>
+        {outputDir != null && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('job.openFolder', { dir: outputDir })}
+            onPress={() => onOpenFolder(outputDir)}
+            style={({ pressed }) => [styles.btn, styles.folder, pressed && styles.btnPressed]}
+          >
+            <Svg width={20} height={20} viewBox="0 0 24 24">
+              <Path
+                d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.3l2 2h8.7A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"
+                stroke={signature.text}
+                strokeWidth={1.8}
+                strokeLinejoin="round"
+                fill="none"
+              />
+            </Svg>
+          </Pressable>
+        )}
         <Pressable
           accessibilityRole="button"
           onPress={() => onPress(entry)}
@@ -307,6 +335,11 @@ const useStyles = makeStyles(() => ({
   },
   btnPressed: {
     opacity: 0.8,
+  },
+  // Icon only: the two labelled buttons keep their width on a phone.
+  folder: {
+    flex: 0,
+    width: 52,
   },
   btnText: {
     color: signature.text,

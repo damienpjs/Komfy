@@ -1118,6 +1118,7 @@ export default {
     node: 'node {{node}}',
     external: 'queued outside Komfy, no fine-grained progress',
     expandPreview: 'Enlarge the preview',
+    openFolder: 'Open the destination folder, {{dir}}',
     livePreviewFinished: 'Generation finished',
     livePreviewFinishedHint: 'The final image is now in the gallery.',
     livePreviewWaiting: 'Waiting for the next preview…',
