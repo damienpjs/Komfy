@@ -57,6 +57,7 @@ import {
   GALLERY_COLUMN_CHOICES,
   useGalleryPrefs,
 } from '../store/galleryPrefs';
+import { useGalleryNav } from '../store/galleryNav';
 import { showActionSheet } from '../utils/actionSheet';
 import { MIN_TOUCH_TARGET, radii, spacing, typography } from '../theme/tokens';
 import { makeStyles, useTheme } from '../theme/theme';
@@ -181,6 +182,18 @@ export function GalleryBrowser() {
     });
     return unsub;
   }, [navigation]);
+  // Folder requested from another tab (the running job's destination):
+  // open it, out of the viewer and the selection. Also runs on first mount,
+  // when the request is what brought the user to this tab.
+  const pendingDir = useGalleryNav((s) => s.pendingDir);
+  useEffect(() => {
+    const target = useGalleryNav.getState().consume();
+    if (target == null) return;
+    setDir(target);
+    setViewer(null);
+    setActivePath(null);
+    exitSelect();
+  }, [pendingDir]);
   // The handler changes every render (it reads the current folder): the
   // header button calls the latest one through a ref.
   const uploadRef = useRef<() => void>(() => {});

@@ -6,6 +6,7 @@
  */
 
 import * as Haptics from 'expo-haptics';
+import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, FlatList, Pressable, ScrollView, Text, View } from 'react-native';
@@ -19,6 +20,7 @@ import { PendingJobRow } from '../../components/PendingJobRow';
 import { jobInfo, useQueue } from '../../hooks/useQueue';
 import { useConnection } from '../../store/connection';
 import { useExecution } from '../../store/execution';
+import { useGalleryNav } from '../../store/galleryNav';
 import { makeStyles } from '../../theme/theme';
 import { radii, spacing, typography } from '../../theme/tokens';
 
@@ -29,6 +31,8 @@ export default function ActivityScreen() {
   const online = useConnection((s) => s.online);
   const lastError = useExecution((s) => s.lastError);
   const clearError = useExecution((s) => s.clearError);
+  const router = useRouter();
+  const requestGalleryDir = useGalleryNav((s) => s.request);
 
   const [selectedJob, setSelectedJob] = useState<QueueEntry | null>(null);
   const [livePreviewOpen, setLivePreviewOpen] = useState(false);
@@ -74,6 +78,10 @@ export default function ActivityScreen() {
                 interrupting={interrupt.isPending}
                 onPress={setSelectedJob}
                 onPressPreview={() => setLivePreviewOpen(true)}
+                onOpenFolder={(dir) => {
+                  requestGalleryDir(dir);
+                  router.navigate('/library' as Href);
+                }}
               />
             ) : (
               <View style={styles.idleCard}>
