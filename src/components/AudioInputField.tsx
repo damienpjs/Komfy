@@ -16,6 +16,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
 import { createClient } from '../api/client';
+import { usePauseOnUnmount } from '../hooks/usePauseOnUnmount';
 import { useSettings } from '../store/settings';
 import { MIN_TOUCH_TARGET, radii, spacing, typography } from '../theme/tokens';
 import { makeStyles, useTheme } from '../theme/theme';
@@ -203,6 +204,7 @@ function VoicePlayer({ value, maxSeconds }: { value: string; maxSeconds?: number
   const ref = parseAnnotated(value);
   const uri = createClient(serverUrl).viewUrl(ref.filename, ref.subfolder, ref.type);
   const player = useVideoPlayer(uri);
+  usePauseOnUnmount(player);
   const [playing, setPlaying] = useState(false);
   const [duration, setDuration] = useState(0);
   const [failed, setFailed] = useState(false);
