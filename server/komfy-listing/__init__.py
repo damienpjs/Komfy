@@ -28,7 +28,7 @@ import time
 import unicodedata
 
 from aiohttp import web
-from PIL import Image, ImageCms, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageCms, ImageOps
 
 import folder_paths
 from server import PromptServer
@@ -780,15 +780,28 @@ def _image_thumbnail(path, height, side):
         return img.resize(size, Image.Resampling.LANCZOS, reducing_gap=3.0), icc
 
 
+# The app's VIDEO_RE (src/utils/media.ts): what the gallery shows as a clip.
+VIDEO_EXTENSIONS = {".mp4", ".webm", ".mov", ".m4v", ".mkv"}
+
+
 def thumbnail(path, height=None, side=None):
     """A small JPEG of an image or of a clip's first frame, `height` px high
     or `side` px on its short side: a gallery or picker tile. A clip costs a
     single decoded frame (no seek, no count), a picture one decode at most,
-    so a grid of dozens stays cheap."""
-    try:
-        img, icc = _image_thumbnail(path, height, side)
-    except UnidentifiedImageError:
+    so a grid of dozens stays cheap.
+
+    A clip goes straight to PyAV, by its extension: Pillow's failure on it is
+    not ours to rely on, since other packs patch Image.open (ultralytics
+    retries with a HEIF plugin it may not have and raises ModuleNotFoundError,
+    not UnidentifiedImageError). Any other file that Pillow refuses is tried
+    as a clip all the same."""
+    if os.path.splitext(path)[1].lower() in VIDEO_EXTENSIONS:
         img, icc = _video_thumbnail(path, height, side)
+    else:
+        try:
+            img, icc = _image_thumbnail(path, height, side)
+        except Exception:
+            img, icc = _video_thumbnail(path, height, side)
     buf = io.BytesIO()
     img.save(buf, format="JPEG", quality=82, **({"icc_profile": icc} if icc else {}))
     return buf.getvalue()
