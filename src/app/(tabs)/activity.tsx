@@ -32,7 +32,7 @@ export default function ActivityScreen() {
   const lastError = useExecution((s) => s.lastError);
   const clearError = useExecution((s) => s.clearError);
   const router = useRouter();
-  const requestGalleryDir = useGalleryNav((s) => s.request);
+  const openGalleryDir = useGalleryNav((s) => s.open);
 
   const [selectedJob, setSelectedJob] = useState<QueueEntry | null>(null);
   const [livePreviewOpen, setLivePreviewOpen] = useState(false);
@@ -79,7 +79,7 @@ export default function ActivityScreen() {
                 onPress={setSelectedJob}
                 onPressPreview={() => setLivePreviewOpen(true)}
                 onOpenFolder={(dir) => {
-                  requestGalleryDir(dir);
+                  openGalleryDir(dir);
                   router.navigate('/library' as Href);
                 }}
               />
