@@ -45,6 +45,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { GalleryImage } from '../hooks/useGallery';
+import { usePauseOnUnmount } from '../hooks/usePauseOnUnmount';
 import { radii, spacing, typography } from '../theme/tokens';
 import { makeStyles, ThemeOverride, useTheme } from '../theme/theme';
 import { saveFrameToPhotos, saveImageToPhotos } from '../utils/saveToPhotos';
@@ -497,6 +498,7 @@ function VideoPage({
     p.loop = true;
     p.timeUpdateEventInterval = 0.25;
   });
+  usePauseOnUnmount(player);
 
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [isPlaying, setIsPlaying] = useState(false);
