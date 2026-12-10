@@ -142,3 +142,30 @@ def test_thumbnails_apply_the_exif_orientation(tmp_path):
     exif[0x0112] = 6  # rotate 90° clockwise to display
     Image.new("RGB", (1200, 800), "blue").save(photo, exif=exif)
     assert _jpeg_size(listing.thumbnail(str(photo), side=400)) == (400, 600)
+
+
+def _fake_clip_frame(path, height, side):
+    return Image.new("RGB", (270, 480), "green"), None
+
+
+def test_thumbnails_clips_without_asking_pillow(tmp_path, monkeypatch):
+    # ultralytics patches Image.open: a clip there raised ModuleNotFoundError
+    # (pi_heif), which the old UnidentifiedImageError fallback let through.
+    clip = tmp_path / "clip.MP4"
+    clip.write_bytes(b"\x00\x00\x00\x18ftypisom")
+
+    def patched_open(*args, **kwargs):
+        raise ModuleNotFoundError("No module named 'pi_heif'")
+
+    monkeypatch.setattr(listing.Image, "open", patched_open)
+    monkeypatch.setattr(listing, "_video_thumbnail", _fake_clip_frame)
+    data = listing.thumbnail(str(clip), height=480)
+    monkeypatch.undo()
+    assert _jpeg_size(data) == (270, 480)
+
+
+def test_thumbnails_an_unknown_file_pillow_refuses_as_a_clip(tmp_path, monkeypatch):
+    odd = tmp_path / "clip.bin"
+    odd.write_bytes(b"not a picture")
+    monkeypatch.setattr(listing, "_video_thumbnail", _fake_clip_frame)
+    assert _jpeg_size(listing.thumbnail(str(odd), height=480)) == (270, 480)
