@@ -3,34 +3,30 @@
  * upload to /upload/image (ComfyUI input folder) → the value becomes the
  * server-side filename (patched into LoadImage).
  * Preview served via /view?type=input (also works for a remix prefill).
+ *
+ * With `serverPick`, a tap opens the media picker instead, like the video
+ * field: any image of the server (output or input root, the value annotated
+ * for the output folder), or a photo from the library through its Photos
+ * chip.
  */
 
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   Text,
   View,
 } from 'react-native';
 import { createClient } from '../api/client';
 import { useSettings } from '../store/settings';
-import { PICK_FOR_UPLOAD, uploadName } from '../utils/imageUpload';
-import { parseAnnotated } from '../utils/annotated';
-import { isHeif } from '../utils/media';
+import { listingPath, loaderValue, parseAnnotated } from '../utils/annotated';
+import { pickAndUploadPhoto } from '../utils/photoUpload';
 import { MIN_TOUCH_TARGET, radii, spacing, typography } from '../theme/tokens';
 import { makeStyles, useTheme } from '../theme/theme';
-
-/**
- * Guard against filling up the output volume: locally reject an upload
- * that is too heavy before sending it. (Robust protection would live on
- * the server; this at least prevents accidents from the app.)
- */
-const MAX_UPLOAD_BYTES = 30 * 1024 * 1024; // 30 MB
+import { MediaPickerSheet } from './MediaPickerSheet';
 
 /**
  * /view URL of the picked picture: an upload (input folder) or a gallery
@@ -45,123 +41,112 @@ interface Props {
   /** Server-side filename ('' = none). */
   value: string;
   onChange: (serverName: string) => void;
+  /** Pick among the server's images too (media picker), not in Photos only. */
+  serverPick?: boolean;
 }
 
-export function ImageInputField({ value, onChange }: Props) {
+export function ImageInputField({ value, onChange, serverPick }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
   const { t } = useTranslation();
   const serverUrl = useSettings((s) => s.serverUrl);
   const [uploading, setUploading] = useState(false);
+  const [picking, setPicking] = useState(false);
 
-  const pick = async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) {
-      Alert.alert(
-        t('imageInput.accessDenied'),
-        t('imageInput.accessDeniedBody'),
-      );
-      return;
-    }
-    const result = await ImagePicker.launchImageLibraryAsync(PICK_FOR_UPLOAD);
-    if (result.canceled || !result.assets[0]) return;
-
-    const asset = result.assets[0];
-    if (isHeif(asset.fileName ?? asset.uri, asset.mimeType)) {
-      Alert.alert(t('imageInput.heic'), t('imageInput.heicBody'));
-      return;
-    }
-    if (asset.fileSize != null && asset.fileSize > MAX_UPLOAD_BYTES) {
-      Alert.alert(
-        t('imageInput.tooLarge'),
-        t('imageInput.tooLargeBody', {
-          size: (asset.fileSize / 1024 / 1024).toFixed(1),
-          limit: MAX_UPLOAD_BYTES / 1024 / 1024,
-        }),
-      );
-      return;
-    }
-    const name = uploadName(asset, 'komfy_input', 'jpg');
-
-    setUploading(true);
+  const pickPhoto = async () => {
     try {
-      const uploaded = await createClient(serverUrl).uploadImage(
-        asset.uri,
-        name,
-      );
-      onChange(uploaded.name);
-    } catch (e) {
-      Alert.alert(
-        t('imageInput.uploadFailed'),
-        e instanceof Error ? e.message : String(e),
-      );
+      const name = await pickAndUploadPhoto(serverUrl, t, () => setUploading(true));
+      if (name != null) onChange(name);
     } finally {
       setUploading(false);
     }
   };
 
+  const pick = serverPick ? () => setPicking(true) : pickPhoto;
+
+  const sheet = serverPick ? (
+    <MediaPickerSheet
+      visible={picking}
+      kind="image"
+      importPhotos
+      title={t('mediaPicker.chooseImage')}
+      current={value !== '' ? listingPath(value) : null}
+      onClose={() => setPicking(false)}
+      onPick={([path]) => {
+        setPicking(false);
+        if (path) onChange(loaderValue(path));
+      }}
+    />
+  ) : null;
+
   if (value === '') {
     return (
-      <Pressable
-        style={({ pressed }) => [
-          styles.emptyBtn,
-          pressed && { backgroundColor: colors.surfacePressed },
-          uploading && { opacity: 0.5 },
-        ]}
-        onPress={pick}
-        disabled={uploading}
-      >
-        {uploading ? (
-          <ActivityIndicator color={colors.accent} />
-        ) : (
-          <>
-            <Ionicons name="image-outline" size={20} color={colors.accent} />
-            <Text style={styles.emptyText}>{t('imageInput.choose')}</Text>
-          </>
-        )}
-      </Pressable>
+      <>
+        <Pressable
+          style={({ pressed }) => [
+            styles.emptyBtn,
+            pressed && { backgroundColor: colors.surfacePressed },
+            uploading && { opacity: 0.5 },
+          ]}
+          onPress={pick}
+          disabled={uploading}
+        >
+          {uploading ? (
+            <ActivityIndicator color={colors.accent} />
+          ) : (
+            <>
+              <Ionicons name="image-outline" size={20} color={colors.accent} />
+              <Text style={styles.emptyText}>{t('imageInput.choose')}</Text>
+            </>
+          )}
+        </Pressable>
+        {sheet}
+      </>
     );
   }
 
   return (
-    <View style={styles.filledRow}>
-      <Image
-        source={{ uri: previewUrl(serverUrl, value) }}
-        style={styles.thumb}
-        contentFit="cover"
-        cachePolicy="disk"
-      />
-      <Text style={styles.filename} numberOfLines={2}>
-        {parseAnnotated(value).filename}
-      </Text>
-      <View style={styles.actions}>
-        <Pressable
-          onPress={pick}
-          disabled={uploading}
-          hitSlop={8}
-          style={({ pressed }) => [
-            styles.iconBtn,
-            pressed && { backgroundColor: colors.surfacePressed },
-          ]}
-        >
-          {uploading ? (
-            <ActivityIndicator size="small" color={colors.accent} />
-          ) : (
-            <Ionicons name="swap-horizontal" size={18} color={colors.accent} />
-          )}
-        </Pressable>
-        <Pressable
-          onPress={() => onChange('')}
-          hitSlop={8}
-          style={({ pressed }) => [
-            styles.iconBtn,
-            pressed && { backgroundColor: colors.surfacePressed },
-          ]}
-        >
-          <Ionicons name="close" size={18} color={colors.textMuted} />
-        </Pressable>
+    <>
+      <View style={styles.filledRow}>
+        <Image
+          source={{ uri: previewUrl(serverUrl, value) }}
+          style={styles.thumb}
+          contentFit="cover"
+          cachePolicy="disk"
+        />
+        <Text style={styles.filename} numberOfLines={2}>
+          {parseAnnotated(value).filename}
+        </Text>
+        <View style={styles.actions}>
+          <Pressable
+            onPress={pick}
+            disabled={uploading}
+            hitSlop={8}
+            style={({ pressed }) => [
+              styles.iconBtn,
+              pressed && { backgroundColor: colors.surfacePressed },
+            ]}
+          >
+            {uploading ? (
+              <ActivityIndicator size="small" color={colors.accent} />
+            ) : (
+              <Ionicons name="swap-horizontal" size={18} color={colors.accent} />
+            )}
+          </Pressable>
+          <Pressable
+            onPress={() => onChange('')}
+            hitSlop={8}
+            style={({ pressed }) => [
+              styles.iconBtn,
+              pressed && { backgroundColor: colors.surfacePressed },
+            ]}
+          >
+            <Ionicons name="close" size={18} color={colors.textMuted} />
+          </Pressable>
+        </View>
       </View>
-    </View>
+      {sheet}
+    </>
   );
 }
 

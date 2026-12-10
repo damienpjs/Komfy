@@ -115,6 +115,7 @@ function character(n: 1 | 2, nodeId: string, refId: string): WorkflowField[] {
       hint: 'wf.faceComposite.referenceHint',
       target: { nodeId: refId, input: 'image' },
       required: true,
+      serverPick: true,
     },
   ];
 }
