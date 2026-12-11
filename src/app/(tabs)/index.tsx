@@ -1,5 +1,5 @@
 /**
- * Create (home tab): four engine cards, Krea 2, FIBO 2.0, LTX 2.5 and Voice
+ * Create (home tab): four engine cards, Krea 2, FIBO 2.0, LTX 2.5 and Audio
  * (src/workflows/catalog ENGINES). A card with several entries opens its
  * engine screen (src/app/engine/[key]); a card with a single entry opens
  * that workflow directly, on its family's last-used mode.

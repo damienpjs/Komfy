@@ -221,7 +221,9 @@ describe('model lists', () => {
     expect(opts.diffusionModels).toContain(src.defaultUnet);
     expect(opts.clips).toContain(src.defaultClip);
     expect(opts.vaes).toContain(src.defaultVae);
-    expect(opts.checkpoints).toBeUndefined();
+    // The sound effect graph is the one that loads a checkpoint.
+    expect(opts.checkpoints).toEqual(['stable_audio_3_small_sfx.safetensors']);
+    expect(modelSourceOptions(inpaint, src, { ...server, CheckpointLoaderSimple: null }).checkpoints).toBeUndefined();
     expect(modelSourceOptions(inpaint, src, undefined).diffusionModels).toBeUndefined();
   });
 });

@@ -49,8 +49,9 @@ needed for a tone clip, and checked when one is used.
 A second node, `KomfyVoiceIsolate` (isolate.py), keeps the voice of a clip
 and drops its music or background noise (a Mel-Band Roformer, in its own
 virtualenv too), and a third, `KomfyAudioNormalize` (normalize.py), brings
-a clip to a standard loudness with ffmpeg's loudnorm (no model). Both return
-the same kind of mp4.
+a clip to a standard loudness with ffmpeg's loudnorm (no model), and a
+fourth, `KomfySoundEffect` (sfx.py), decodes a Stable Audio 3 sound effect
+in float32. All return the same kind of mp4.
 
 Saved voices: `models/voices` (one sample per voice, wav/mp3/m4a/flac/ogg).
 
@@ -730,17 +731,20 @@ class KomfyVoxCPM:
             shutil.rmtree(tmpdir, ignore_errors=True)
 
 
-# Last: isolate.py and normalize.py import the helpers above from this module.
+# Last: isolate.py, normalize.py and sfx.py import the helpers above from this module.
 from .isolate import KomfyVoiceIsolate  # noqa: E402
 from .normalize import KomfyAudioNormalize  # noqa: E402
+from .sfx import KomfySoundEffect  # noqa: E402
 
 NODE_CLASS_MAPPINGS = {
     "KomfyVoxCPM": KomfyVoxCPM,
     "KomfyVoiceIsolate": KomfyVoiceIsolate,
     "KomfyAudioNormalize": KomfyAudioNormalize,
+    "KomfySoundEffect": KomfySoundEffect,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
     "KomfyVoxCPM": "VoxCPM2 voice · Komfy",
     "KomfyVoiceIsolate": "Isolate a voice · Komfy",
     "KomfyAudioNormalize": "Normalize an audio · Komfy",
+    "KomfySoundEffect": "Sound effect (FP32 decode) · Komfy",
 }
