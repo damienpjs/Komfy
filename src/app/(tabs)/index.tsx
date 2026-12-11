@@ -139,13 +139,18 @@ const useStyles = makeStyles((colors) => ({
     minWidth: 0,
     gap: 4,
   },
+  // The model tags go under the name when they no longer fit beside it
+  // (the Audio card lists four engines): the name never shrinks.
   cardHead: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: spacing.sm,
+    columnGap: spacing.sm,
+    rowGap: 4,
   },
   cardName: {
-    flexShrink: 1,
+    flexShrink: 0,
+    maxWidth: '100%',
     color: colors.text,
     fontFamily: typography.uiSemiBold,
     fontSize: typography.sizes.lg,
@@ -161,6 +166,7 @@ const useStyles = makeStyles((colors) => ({
     fontSize: 13,
   },
   tag: {
+    maxWidth: '100%',
     overflow: 'hidden',
     paddingHorizontal: 6,
     paddingVertical: 1,
