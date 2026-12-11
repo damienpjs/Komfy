@@ -11,8 +11,11 @@ does what VAEDecodeAudio + SaveAudio would, with three differences:
     weights and cached, so the server flag --fp32-vae (which would also
     apply to every image VAE) is not needed. Same output as that flag
     (correlation 0.9998), no measurable cost (0.5 s a clip once warm);
-  - the peaks are brought under -1 dBFS by one gain for the whole clip
-    (dynamics kept): the integer samples of the clip would clip otherwise;
+  - one gain for the whole clip (dynamics kept) sets its peak at -1 dBFS,
+    as a sound library does. The decode comes out anywhere between +17
+    dBFS (integer samples would clip) and about -16 dBFS (a door at -31
+    LUFS, too quiet on a phone). A clip that is nearly silent (peak under
+    -60 dBFS) is left as is: raising it would only raise noise;
   - the result is the same waveform mp4 as the voice nodes, so the gallery,
     viewer and remix handle it like any clip.
 
@@ -35,6 +38,8 @@ from comfy_extras.nodes_audio import vae_decode_audio
 from . import _child_env, _output_path, _render_clip, _write_wav
 
 CEILING_DB = -1.0
+# Below this peak the clip is left alone (nothing worth raising).
+SILENCE_DB = -60.0
 
 # Source VAE model -> its float32 copy, dropped with the checkpoint.
 _FP32 = weakref.WeakKeyDictionary()
@@ -51,12 +56,11 @@ def _fp32_vae(vae):
     return copy
 
 
-def _under_ceiling(audio, ceiling_db=CEILING_DB):
+def _peak_normalized(audio, ceiling_db=CEILING_DB):
     wave = audio["waveform"]
     peak = float(wave.abs().amax())
-    ceiling = 10.0 ** (ceiling_db / 20.0)
-    if peak > ceiling:
-        wave = wave * (ceiling / peak)
+    if peak > 10.0 ** (SILENCE_DB / 20.0):
+        wave = wave * (10.0 ** (ceiling_db / 20.0) / peak)
     return {**audio, "waveform": wave}
 
 
@@ -80,14 +84,14 @@ class KomfySoundEffect:
     CATEGORY = "Komfy/Audio"
 
     def save(self, samples, vae, filename_prefix, komfy_graph=None):
-        audio = _under_ceiling(vae_decode_audio(_fp32_vae(vae), samples))
+        audio = vae_decode_audio(_fp32_vae(vae), samples)
         tmpdir = tempfile.mkdtemp(prefix="komfy-sfx-", dir=folder_paths.get_temp_directory())
         try:
             env = _child_env()
             results = []
             # One clip per latent of the batch.
             for i in range(audio["waveform"].shape[0]):
-                one = {**audio, "waveform": audio["waveform"][i:i + 1]}
+                one = _peak_normalized({**audio, "waveform": audio["waveform"][i:i + 1]})
                 wav = os.path.join(tmpdir, f"sfx-{i}.wav")
                 _write_wav(one, wav)
                 out_path, stem, subfolder = _output_path(filename_prefix)

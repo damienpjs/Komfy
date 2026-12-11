@@ -249,7 +249,9 @@ It replaces VAEDecodeAudio because, on MPS, ComfyUI decodes this VAE in
 bfloat16, which adds a broadband hiss about 25 dB under the sound and raw
 peaks up to +17 dBFS. The node decodes with a float32 copy of the VAE,
 built once and cached (the global `--fp32-vae` flag would also change
-every image VAE), then brings the peaks under -1 dBFS with one gain.
+every image VAE), then sets the peak at -1 dBFS with one gain for the
+whole clip: the decode comes out anywhere between +17 dBFS (would clip)
+and -16 dBFS (too quiet on a phone). A nearly silent clip is left alone.
 
 | Input | Notes |
 |---|---|
