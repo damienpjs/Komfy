@@ -29,11 +29,7 @@ import shutil
 import tempfile
 import weakref
 
-import torch
-
-import comfy.sd
 import folder_paths
-from comfy_extras.nodes_audio import vae_decode_audio
 
 from . import _child_env, _output_path, _render_clip, _write_wav
 
@@ -45,7 +41,15 @@ SILENCE_DB = -60.0
 _FP32 = weakref.WeakKeyDictionary()
 
 
+# torch, comfy.sd and comfy_extras are imported where they are used: the
+# pack must load without them (the server tests stub ComfyUI, no torch).
+
+
 def _fp32_vae(vae):
+    import torch
+
+    import comfy.sd
+
     if vae.vae_dtype == torch.float32:
         return vae
     key = vae.first_stage_model
@@ -84,6 +88,8 @@ class KomfySoundEffect:
     CATEGORY = "Komfy/Audio"
 
     def save(self, samples, vae, filename_prefix, komfy_graph=None):
+        from comfy_extras.nodes_audio import vae_decode_audio
+
         audio = vae_decode_audio(_fp32_vae(vae), samples)
         tmpdir = tempfile.mkdtemp(prefix="komfy-sfx-", dir=folder_paths.get_temp_directory())
         try:
