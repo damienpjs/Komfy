@@ -1,6 +1,6 @@
 /**
  * The Create catalogue: how the embedded workflows are grouped and named on
- * screen. Four engine cards (Krea 2, FIBO 2.0, LTX 2.5, Voice), each holding
+ * screen. Four engine cards (Krea 2, FIBO 2.0, LTX 2.5, Audio), each holding
  * its sections of entries. A UI layer only: manifests, ids, presets, remix
  * and field prefs all stay per manifest. A family gathers several manifests
  * behind one entry (Repaint a zone, Quick edit, Video, Upscale a video); the
@@ -50,7 +50,7 @@ const single = (
 });
 
 export interface EngineCard {
-  key: 'krea2' | 'fibo2' | 'ltx' | 'voice';
+  key: 'krea2' | 'fibo2' | 'ltx' | 'audio';
   /** i18n keys. */
   name: string;
   description: string;
@@ -173,16 +173,25 @@ export const ENGINES: EngineCard[] = [
     ],
   },
   {
-    key: 'voice',
-    name: 'catalog.engines.voice.name',
-    description: 'catalog.engines.voice.description',
-    icon: 'voice',
+    key: 'audio',
+    name: 'catalog.engines.audio.name',
+    description: 'catalog.engines.audio.description',
+    icon: 'audio',
     sections: [
       {
         key: 'voice',
         title: 'catalog.sections.voice',
+        entries: [single('voice', 'voxcpm-voice', 'voice', 'VOXCPM 2')],
+      },
+      {
+        key: 'sfx',
+        title: 'catalog.sections.sfx',
+        entries: [single('sfx', 'sound-effect', 'sfx', 'STABLE AUDIO 3')],
+      },
+      {
+        key: 'audioProcessing',
+        title: 'catalog.sections.audioProcessing',
         entries: [
-          single('voice', 'voxcpm-voice', 'voice', 'VOXCPM 2'),
           single('isolate', 'voice-isolate', 'isolate', 'ROFORMER'),
           single('normalize', 'audio-normalize', 'normalize', 'FFMPEG'),
         ],

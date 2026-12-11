@@ -237,6 +237,34 @@ Measured on a line whose first 12 s were 19 LU under the rest (2026-12-09):
 with both halves 0.4 LU apart. `even` also lifts the background in the
 pauses: on a noisy clip, isolate the voice first.
 
+## Sound effects
+
+`KomfySoundEffect` ("Sound effect (FP32 decode) · Komfy", sfx.py) is the
+last node of the Komfy **Create a sound effect** graph: Stable Audio 3
+small-sfx, sampled by core ComfyUI nodes (CheckpointLoaderSimple,
+CLIPLoader `stable_audio`, KSampler 8 steps, cfg 1, lcm, simple). It takes
+the latent and the VAE and writes the clip as the same waveform mp4.
+
+It replaces VAEDecodeAudio because, on MPS, ComfyUI decodes this VAE in
+bfloat16, which adds a broadband hiss about 25 dB under the sound and raw
+peaks up to +17 dBFS. The node decodes with a float32 copy of the VAE,
+built once and cached (the global `--fp32-vae` flag would also change
+every image VAE), then sets the peak at -1 dBFS with one gain for the
+whole clip: the decode comes out anywhere between +17 dBFS (would clip)
+and -16 dBFS (too quiet on a phone). A nearly silent clip is left alone.
+
+| Input | Notes |
+|---|---|
+| `samples` | The sampled latent (LATENT), one clip per batch item |
+| `vae` | The checkpoint's VAE |
+| `filename_prefix` | Default `komfy/sound-effect` |
+
+Models, nothing else to install (ComfyUI 0.45 and later):
+`models/checkpoints/stable_audio_3_small_sfx.safetensors` and
+`models/text_encoders/t5gemma_b_b_ul2.safetensors`, both from
+[Comfy-Org/stable-audio-3](https://huggingface.co/Comfy-Org/stable-audio-3)
+(Stability AI Community License).
+
 ## Configuration
 
 Environment of the ComfyUI process, all optional:

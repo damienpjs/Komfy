@@ -42,7 +42,7 @@ export default {
       krea2: { name: 'Krea 2', description: 'Create, transform, edit, repaint, enlarge' },
       fibo2: { name: 'FIBO 2.0', description: 'Quick edits, even on large photos' },
       ltx: { name: 'LTX 2.5', description: 'Video from a text, an image or a voice, and upscaling' },
-      voice: { name: 'Voice', description: 'Lines in a cloned voice, conversion, new voices, isolation, loudness' },
+      audio: { name: 'Audio', description: 'Voices, sound effects, isolation and loudness' },
     },
     missing: 'Missing on the server: {{item}}',
     missingTag_one: '{{count}} missing',
@@ -54,6 +54,8 @@ export default {
       video: 'Video',
       fibo2: 'Quick edit',
       voice: 'Voice',
+      sfx: 'Sound effects',
+      audioProcessing: 'Audio processing',
     },
     entries: {
       create: { name: 'Create an image', description: 'From a prompt' },
@@ -69,6 +71,7 @@ export default {
       voice: { name: 'Generate a voice', description: 'A line in a cloned voice, a clip said again in another voice, or a new voice' },
       isolate: { name: 'Isolate a voice', description: 'The voice of a clip, without its music or background noise' },
       normalize: { name: 'Normalize an audio', description: 'A clip at a standard loudness, no peak that clips' },
+      sfx: { name: 'Create a sound effect', description: 'A door, an engine, a punch, a whoosh, from a description' },
       videoUpscale: { name: 'Upscale a video', description: 'x2 sharper, motion, lips and voice kept, one LoRA per character' },
     },
     modes: {
@@ -355,6 +358,15 @@ export default {
       description: "Keeps the speech of a clip and removes the music or the background noise behind it. A singer counts as a voice and stays, and so does everyone who speaks. Feeds the other voice modes and the talking video",
       clip: "Clip",
       clipHint: "An audio file or the sound of a video, up to 10 minutes. Takes about 0.7 times its length (a 30 s clip: about 20 s)",
+    },
+    sfx: {
+      name: "Create a sound effect (Stable Audio 3)",
+      description: "A sound effect from a description: a door, an engine, a footstep, a whoosh. About a second per clip once the model is loaded",
+      prompt: "Description",
+      promptHint: "In English, like a sound library caption: the source, the action, the material, the space (\"a heavy wooden door creaking open slowly, quiet room\"). A detailed line comes out closer than a couple of words",
+      promptPlaceholder: "a heavy wooden door creaking open slowly, quiet room",
+      seconds: "Length (s)",
+      secondsHint: "Match the sound: 1 to 2 s for a hit or a whoosh, 5 s for a door or an engine pass. A long length is mostly left silent",
     },
     normalize: {
       name: "Normalize an audio (EBU R128)",

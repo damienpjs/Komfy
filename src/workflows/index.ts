@@ -20,6 +20,7 @@ import { ltx25Flf } from './ltx25-flf';
 import { ltx25I2v } from './ltx25-i2v';
 import { ltx25T2v } from './ltx25-t2v';
 import { ltx25Upscale } from './ltx25-upscale';
+import { soundEffect } from './sound-effect';
 import { voiceIsolate } from './voice-isolate';
 import { voxcpmVoice } from './voxcpm-voice';
 import type { WorkflowManifest } from './types';
@@ -35,6 +36,7 @@ export const workflows: WorkflowManifest[] = [
   ltx25A2v,
   ltx25Flf,
   voxcpmVoice,
+  soundEffect,
   voiceIsolate,
   audioNormalize,
   ltx25Upscale,

@@ -38,13 +38,14 @@ describe('catalog', () => {
   });
 
   it('puts every manifest on exactly one engine card, in card order', () => {
-    expect(ENGINES.map((e) => e.key)).toEqual(['krea2', 'fibo2', 'ltx', 'voice']);
+    expect(ENGINES.map((e) => e.key)).toEqual(['krea2', 'fibo2', 'ltx', 'audio']);
     const ids = ENGINES.flatMap(engineManifestIds);
     expect([...ids].sort()).toEqual(workflows.map((w) => w.id).sort());
     expect(new Set(ids).size).toBe(ids.length);
     expect(engineOf('fibo2-zone')?.key).toBe('fibo2');
-    expect(engineOf('voxcpm-voice')?.key).toBe('voice');
-    expect(engineOf('voice-isolate')?.key).toBe('voice');
+    expect(engineOf('voxcpm-voice')?.key).toBe('audio');
+    expect(engineOf('sound-effect')?.key).toBe('audio');
+    expect(engineOf('voice-isolate')?.key).toBe('audio');
     expect(iconOf('voice-isolate')).toBe('isolate');
     expect(iconOf('audio-normalize')).toBe('normalize');
     expect(engineOf('nope')).toBeUndefined();

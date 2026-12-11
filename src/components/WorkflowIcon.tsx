@@ -35,13 +35,15 @@ export type WorkflowIconKey =
   | 'voice'
   | 'isolate'
   | 'normalize'
+  | 'sfx'
+  | 'audio'
   | 'graph';
 
 const ICON_KEYS: WorkflowIconKey[] = [
   'graph', 't2i', 'i2i', 'edit', 'depth', 'repaint', 'context', 'drawReplace',
   'inpaint', 'detect', 'outpaint', 'upscale', 'videoUpscale', 'castUpscale',
   'faceComposite', 'video', 't2v', 'i2v',
-  'a2v', 'flf', 'voice', 'isolate', 'normalize',
+  'a2v', 'flf', 'voice', 'isolate', 'normalize', 'sfx', 'audio',
 ];
 
 const KEYS = new Set<string>(ICON_KEYS);
@@ -296,6 +298,21 @@ export function WorkflowIcon({ name, color, knockout = 'transparent', size = 30 
           <Path d="M21 12.5v7M24 12.5v7M27 12.5v7M30 12.5v7" {...s} />
         </>
       );
+      break;
+    case 'sfx':
+      // Text becomes a sound effect: a burst, short sharp lines around a hit.
+      body = (
+        <>
+          {textLeft}
+          {arrow}
+          <Circle cx={25.5} cy={16} r={1.6} {...solid} />
+          <Path d="M25.5 9.5v2.6M25.5 19.9v2.6M20.2 16h2.4M28.4 16h2.6M20.9 11.4l1.8 1.8M28.3 18.8l1.8 1.8M20.9 20.6l1.8-1.8M28.3 13.2l1.8-1.8" {...s} />
+        </>
+      );
+      break;
+    case 'audio':
+      // A waveform, loud in the middle: any sound, voice or effect.
+      body = <Path d="M3 14.5v3M7 12v8M11 8.5v15M15 5v22M19 9.5v13M23 7v18M27 11.5v9M30.5 14.5v3" {...s} />;
       break;
     case 'flf':
       body = (

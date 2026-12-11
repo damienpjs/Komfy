@@ -42,7 +42,7 @@ export default {
       krea2: { name: 'Krea 2', description: 'Créer, transformer, éditer, repeindre, agrandir' },
       fibo2: { name: 'FIBO 2.0', description: 'Retouches rapides, même sur de grandes photos' },
       ltx: { name: 'LTX 2.5', description: 'Vidéo depuis un texte, une image ou une voix, et agrandissement' },
-      voice: { name: 'Voix', description: 'Répliques en voix clonée, conversion, nouvelles voix, isolation, volume' },
+      audio: { name: 'Audio', description: 'Voix, bruitages, isolation et volume' },
     },
     missing: 'Manque sur le serveur : {{item}}',
     missingTag_one: '{{count}} manquant',
@@ -54,6 +54,8 @@ export default {
       video: 'Vidéo',
       fibo2: 'Retouche rapide',
       voice: 'Voix',
+      sfx: 'Bruitages',
+      audioProcessing: 'Traitement de l’audio',
     },
     entries: {
       create: { name: 'Créer une image', description: 'À partir d’un prompt' },
@@ -69,6 +71,7 @@ export default {
       voice: { name: 'Générer une voix', description: 'Une réplique dans une voix clonée, un extrait redit dans une autre voix, ou une nouvelle voix' },
       isolate: { name: 'Isoler une voix', description: 'La voix d’un extrait, sans la musique ni le bruit de fond' },
       normalize: { name: 'Normaliser un audio', description: 'Un extrait au volume standard, sans crête qui sature' },
+      sfx: { name: 'Créer un bruitage', description: 'Une porte, un moteur, un coup, un souffle, à partir d’une description' },
       videoUpscale: { name: 'Agrandir une vidéo', description: 'x2 plus net, mouvement, lèvres et voix conservés, un LoRA par personnage' },
     },
     modes: {
@@ -359,6 +362,15 @@ export default {
       description: "Garde la parole d’un extrait et enlève la musique ou le bruit de fond. Un chanteur compte comme une voix et reste, comme toutes les personnes qui parlent. Alimente les autres modes de voix et la vidéo parlante",
       clip: "Extrait",
       clipHint: "Un fichier audio ou le son d’une vidéo, 10 minutes au plus. Compte environ 0,7 fois sa durée (un extrait de 30 s : environ 20 s)",
+    },
+    sfx: {
+      name: "Créer un bruitage (Stable Audio 3)",
+      description: "Un bruitage à partir d’une description : une porte, un moteur, un pas, un souffle. Environ une seconde par clip une fois le modèle chargé",
+      prompt: "Description",
+      promptHint: "En anglais, comme la légende d’une sonothèque : la source, l’action, la matière, le lieu (« a heavy wooden door creaking open slowly, quiet room »). Une ligne détaillée tombe plus juste que deux mots",
+      promptPlaceholder: "a heavy wooden door creaking open slowly, quiet room",
+      seconds: "Durée (s)",
+      secondsHint: "À la mesure du son : 1 à 2 s pour un coup ou un souffle, 5 s pour une porte ou un passage de moteur. Une durée longue reste surtout silencieuse",
     },
     normalize: {
       name: "Normaliser un audio (EBU R128)",

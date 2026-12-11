@@ -268,7 +268,7 @@ nothing below assumes a Mac.
    CosyVoice install and details:
    [server/komfy-voxcpm/README.md](./server/komfy-voxcpm/README.md).
 
-   The Voice card also holds **Isolate a voice**, which keeps the speech of
+   The Audio card also holds **Isolate a voice**, which keeps the speech of
    a clip (an audio file or the sound of a video, 10 minutes at most) and
    drops the music or noise behind it, and **Normalize an audio**, which
    brings a clip to -16, -14 or -23 LUFS with ffmpeg's loudnorm (nothing to
@@ -285,6 +285,16 @@ nothing below assumes a Mac.
 
    A sung track stays (a singer is a voice to the model), and so does
    everyone who speaks. Other location: `KOMFY_ISOLATE_DIR`.
+
+   **Create a sound effect** (Audio card) runs Stable Audio 3 small-sfx,
+   which ComfyUI supports natively: two files from
+   [Comfy-Org/stable-audio-3](https://huggingface.co/Comfy-Org/stable-audio-3),
+   `checkpoints/stable_audio_3_small_sfx.safetensors` and
+   `text_encoders/t5gemma_b_b_ul2.safetensors`, into the matching `models/`
+   folders. The graph ends on `KomfySoundEffect` from the same
+   `komfy-voxcpm` package, which decodes in float32 (bfloat16 adds a hiss on
+   MPS) and returns the same waveform mp4. About half a second per clip on
+   an M3 Max once loaded.
 
 ## App setup (development)
 
@@ -430,7 +440,7 @@ gallery's "Create a variant" button matches images generated with it
 (even with different node IDs) and pre-fills the form.
 
 The Create tab opens on four engine cards: Krea 2, FIBO 2.0, LTX 2.5 and
-Voice. A card with several workflows opens its engine screen, one row per
+Audio (sections Voice, Sound effects, Audio processing). A card with several workflows opens its engine screen, one row per
 workflow (a family such as Repaint a zone reopens on its last-used mode); a
 card with a single workflow opens it directly. Every workflow is checked
 against the connected server (`/object_info/{NodeName}`): a card says when
