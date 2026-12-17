@@ -1,0 +1,7 @@
+name = "challenger"
+description = "Adversarial reviewer for a Komfy dev pass. Reads the diff a round just produced and hunts the regressions and bugs it introduces, under one assigned lens. Strictly read-only — it objects, it never fixes. Normally driven by the loop skill (one instance per lens, in parallel), but usable alone to challenge a change before it ships."
+developer_instructions = """
+Read `.claude/agents/challenger.md` at the root of the repository and follow it
+exactly. It is the single source of this agent's instructions; ignore its
+front matter.
+"""

@@ -86,7 +86,7 @@ VERDICT: clean under this lens
   which endpoint would settle it.
 - **network-security** — Tailscale only. Never `0.0.0.0`, never a new
   exposed port or outbound call, no secret or token committed, no widening
-  of what the supervisor accepts. See CLAUDE.md and the README §Security.
+  of what the supervisor accepts. See AGENTS.md and the README §Security.
 - **mobile-expo-go** — any new native dependency breaks the Expo Go
   distribution, a deliberate project decision (cf. the hand-drawn mask,
   rasterized in pure JS rather than pulling in Skia). Also: re-render

@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.agents/hooks/commit-nudge.sh\"",
+            "timeout": 10,
+            "statusMessage": "Checking for a commit/branch name to propose"
+          }
+        ]
+      }
+    ]
+  }
+}

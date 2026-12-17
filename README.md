@@ -152,7 +152,7 @@ nothing below assumes a Mac.
      `~/Library/Application Support/Comfy Desktop/…`, Windows
      `%APPDATA%\ComfyUI\…`, Linux `~/.config/ComfyUI/…`.
 
-   (A `comfy-server` agent in `.claude/agents/` knows how to rediscover and
+   (The `comfy` skill in `.agents/skills/` knows how to rediscover and
    relaunch this configuration on the maintainer's macOS setup.)
 
 3. **Listing extension** (full gallery) — symlink then restart ComfyUI:
@@ -551,6 +551,8 @@ komfy/
 ├── server/tests/         # pytest on the komfy-* packs, ComfyUI stubbed (no GPU)
 ├── test/                 # Jest helpers and fixtures (WS traffic, app–server contract); unit tests sit in src/**/__tests__/
 ├── .github/workflows/    # CI on pull requests to develop
+├── AGENTS.md             # conventions for coding agents (CLAUDE.md only imports it)
+├── .agents/              # agent skills and hook, shared; .claude/ and .codex/ only point to them
 ├── scripts/              # start-comfy.sh/.ps1 + comfy.js (launch), expo-start.js (Metro on Tailscale), pair.js (QR), native-ios.js (npm run native), coverage-gate.mjs (CI)
 ├── plugins/              # Expo config plugins (withoutPushEntitlement — free Apple team builds)
 ├── docs/architecture.png # architecture diagram (C4 container view)
