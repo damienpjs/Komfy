@@ -8,7 +8,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/commit-nudge.sh\"",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.agents/hooks/commit-nudge.sh\"",
             "timeout": 10,
             "statusMessage": "Checking for a commit/branch name to propose"
           }

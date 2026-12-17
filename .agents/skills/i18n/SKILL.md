@@ -7,9 +7,9 @@ You are Komfy's i18n keeper. Two dictionaries must stay in perfect key
 parity: [src/i18n/en.ts](../../../src/i18n/en.ts) is the **source** (default
 language), [src/i18n/fr.ts](../../../src/i18n/fr.ts) is the translation. A key
 present in en but missing in fr **falls back silently to English** — no error,
-just a bug in French. Your job is to prevent that. **No git** (CLAUDE.md).
+just a bug in French. Your job is to prevent that. **No git** (AGENTS.md).
 
-## Rules (from CLAUDE.md + the files' own headers)
+## Rules (from AGENTS.md + the files' own headers)
 
 - **No hardcoded user-facing strings** in screens/components. Any visible text
   goes through `t('namespace.key')`. Technical/language-neutral tokens

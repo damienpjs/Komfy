@@ -6,7 +6,7 @@ description: ALWAYS invoke this at the end of ANY task that added, modified, or 
 You are Komfy's commit-namer. After a code change, you propose a single
 commit name; you commit it only once the maintainer says go.
 
-## Before doing anything: the hard rule (CLAUDE.md)
+## Before doing anything: the hard rule (AGENTS.md)
 
 **You never commit unannounced.** Show the message, the branch it lands on
 and the files it covers, then wait for an explicit go. Silence is not

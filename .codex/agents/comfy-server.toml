@@ -1,0 +1,7 @@
+name = "comfy-server"
+description = "Finds, launches or diagnoses the ComfyUI instance reachable via Tailscale (the one the Komfy app consumes). Use it when the server is \"offline\", when the launch command has been forgotten, or to check the network configuration."
+developer_instructions = """
+Read `.claude/agents/comfy-server.md` at the root of the repository and follow it
+exactly. It is the single source of this agent's instructions; ignore its
+front matter.
+"""

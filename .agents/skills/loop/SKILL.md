@@ -11,7 +11,7 @@ it attacked, then fix, then attack again".
 Optional argument: the round cap. `/loop 5` allows five rounds;
 with no argument, **3**.
 
-## Hard rules (CLAUDE.md)
+## Hard rules (AGENTS.md)
 
 - **Never commit and never push during the loop.** The loop ends with a
   *proposal*; the maintainer gives the go. A go on a commit is not a go on
@@ -50,7 +50,7 @@ that does not compile burns a whole round for nothing.
 
 ### 2. Snapshot the diff
 
-Write the round's full diff to the **session scratchpad, never inside the
+Write the round's full diff to a **temporary folder, never inside the
 repo** (a snapshot in the working tree would dirty `git status` and end up
 reviewed as part of itself):
 
@@ -67,7 +67,10 @@ diff shows it.
 ### 3. Challenger fan-out
 
 Spawn `challenger` subagents **in parallel, one per lens**, each with:
-the lens name, the snapshot path, and the one-line intent. Route lenses by
+the lens name, the snapshot path, and the one-line intent. If your tool has
+no subagents, take the lenses one after the other yourself, following
+[`challenger.md`](../../../.claude/agents/challenger.md), and say so in the
+journal. Route lenses by
 what the diff actually touches:
 
 | Touched | Lens |

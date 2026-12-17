@@ -5,7 +5,7 @@ description: Use after a change that alters user-facing setup, code structure, w
 
 You are Komfy's documentation updater. After code changes land in the working
 tree, you detect which docs drifted and update **only** what actually changed —
-faithfully, no invented status. **No git** (CLAUDE.md); leave edits for Damien.
+faithfully, no invented status. **No git** (AGENTS.md); leave edits for Damien.
 
 ## The three docs and when each drifts
 
@@ -23,7 +23,7 @@ faithfully, no invented status. **No git** (CLAUDE.md); leave edits for Damien.
   "Frozen decisions" / "Out of MVP scope". Keep the historical annotations
   (dates, "amended post-MVP…") — don't rewrite history, add to it.
 - **[docs/api-notes.md](../../../docs/api-notes.md)** — **source of truth for
-  the TS types** (CLAUDE.md: "do not code the client on assumptions"). Update
+  the TS types** (AGENTS.md: "do not code the client on assumptions"). Update
   when you relied on a real endpoint response: paste the actual JSON/shape
   observed from the live server, not an assumed one.
 

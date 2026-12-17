@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Stop hook for Komfy. Nudges Claude to propose a Conventional Commits name
-# (and, on develop/main, a branch name) whenever the working tree has changed
-# and that exact state has not been nudged yet.
+# Stop hook for Komfy, shared by the agents that support one (registered in
+# .claude/settings.json and .codex/hooks.json). Nudges the agent to propose a
+# Conventional Commits name (and, on develop/main, a branch name) whenever the
+# working tree has changed and that exact state has not been nudged yet.
 #
-# Strictly read-only: it NEVER runs any git write command (CLAUDE.md rule).
+# Strictly read-only: it NEVER runs any git write command (AGENTS.md rule).
 # Guards against loops via stop_hook_active + a per-state dedupe marker kept
 # OUTSIDE the repo (so the marker itself never dirties the tree).
 set -euo pipefail
@@ -16,7 +17,7 @@ stop_active="$(printf '%s' "$input" \
   2>/dev/null || echo False)"
 [ "$stop_active" = "True" ] && exit 0
 
-cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null || exit 0
+cd "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null || exit 0
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || exit 0
 
 # 2. Nothing changed in the working tree -> nothing to propose.

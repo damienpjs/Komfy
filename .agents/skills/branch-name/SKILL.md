@@ -8,7 +8,7 @@ branch (`develop` or `main`), you tell the maintainer that the change should
 live on its own branch, propose a name for it, and create it only once they
 say go.
 
-## Before doing anything: the hard rule ([CLAUDE.md](../../../CLAUDE.md))
+## Before doing anything: the hard rule ([AGENTS.md](../../../AGENTS.md))
 
 **You never create a branch or commit unannounced.** Show the branch name,
 the commit message(s) and the files each one covers, then wait for an

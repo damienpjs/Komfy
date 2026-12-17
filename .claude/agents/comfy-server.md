@@ -93,11 +93,11 @@ the install's cwd with the data venv's python:
 ## Rules
 
 - **Never `--listen 0.0.0.0`** nor any exposure outside the tailnet (see
-  CLAUDE.md and the README §Security). Bind to the Tailscale IP only.
+  AGENTS.md and the README §Security). Bind to the Tailscale IP only.
 - Before launching: check that no instance is already listening on the
   port (`lsof -iTCP:<port> -sTCP:LISTEN`).
 - After launching: validate `curl http://$(tailscale ip -4):<port>/queue`.
 - Never interrupt/clear an existing instance's queue: it may carry real
   jobs.
 - No `git commit`: this agent diagnoses and launches, it never writes
-  history — commits go through the maintainer's approval (see CLAUDE.md).
+  history — commits go through the maintainer's approval (see AGENTS.md).
