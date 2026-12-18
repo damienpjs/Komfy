@@ -32,6 +32,7 @@ export type WorkflowIconKey =
   | 'i2v'
   | 'a2v'
   | 'flf'
+  | 'layout'
   | 'voice'
   | 'isolate'
   | 'normalize'
@@ -43,7 +44,7 @@ const ICON_KEYS: WorkflowIconKey[] = [
   'graph', 't2i', 'i2i', 'edit', 'depth', 'repaint', 'context', 'drawReplace',
   'inpaint', 'detect', 'outpaint', 'upscale', 'videoUpscale', 'castUpscale',
   'faceComposite', 'video', 't2v', 'i2v',
-  'a2v', 'flf', 'voice', 'isolate', 'normalize', 'sfx', 'audio',
+  'a2v', 'flf', 'layout', 'voice', 'isolate', 'normalize', 'sfx', 'audio',
 ];
 
 const KEYS = new Set<string>(ICON_KEYS);
@@ -313,6 +314,15 @@ export function WorkflowIcon({ name, color, knockout = 'transparent', size = 30 
     case 'audio':
       // A waveform, loud in the middle: any sound, voice or effect.
       body = <Path d="M3 14.5v3M7 12v8M11 8.5v15M15 5v22M19 9.5v13M23 7v18M27 11.5v9M30.5 14.5v3" {...s} />;
+      break;
+    case 'layout':
+      body = (
+        <>
+          <Path d="M1 13l5.5-3 5.5 3v6l-5.5 3L1 19zM1 13l5.5 3 5.5-3M6.5 16v6" {...s} />
+          {arrow}
+          {videoRight}
+        </>
+      );
       break;
     case 'flf':
       body = (

@@ -26,8 +26,9 @@ a2v_lora.py), with an optional `last_image` end anchor as well. LoRAs:
 `KomfyLTX25UpscaleMLX` upscales a clip x2 (`ic-lora` with the
 Pixel-Spatial-Upscaler IC-LoRA and an optional identity LoRA), the source's
 audio muxed back, and returns the clip as VIDEO (one upscale per character
-LoRA, then komfy-faces' KomfyFaceComposite). Both embed the API graph in the
-mp4's `prompt` tag.
+LoRA, then komfy-faces' KomfyFaceComposite). `KomfyLTX25LayoutMLX` guides
+both stages with a layout clip and an appearance reference. All embed the
+API graph in the mp4's `prompt` tag.
 
 Character references (optional `ref_1`..`ref_3`): the photos are laid out on
 a reference sheet (reference_sheet.py), looped into a static video at the
@@ -77,6 +78,8 @@ from .reference_sheet import build_sheet, tensor_to_uint8
 
 HOME = os.path.expanduser("~")
 DEFAULT_BIN = os.path.join(HOME, "ltx-2-mlx", ".venv", "bin", "ltx-2-mlx")
+LAYOUT_BIN = os.path.join(HOME, "ltx-2-mlx-layout", ".venv", "bin", "ltx-2-mlx")
+LAYOUT_LORA = "ltx-2.5-22b-ic-lora-layout-to-render-1.0.safetensors"
 # Ingredients was trained on 121-frame clips: the length used when the
 # duration is left to the prompt (ic-lora has no predicted duration).
 REFS_DEFAULT_SECONDS = 5.0
@@ -831,6 +834,109 @@ class KomfyLTX25MLX:
             shutil.rmtree(tmpdir, ignore_errors=True)
 
 
+def _video_source(video, folder):
+    source = video.get_stream_source()
+    if isinstance(source, str):
+        return source
+    path = os.path.join(folder, "source.mp4")
+    with open(path, "wb") as f:
+        f.write(source.read())
+    return path
+
+
+class KomfyLTX25LayoutMLX:
+    """Keep the layout's camera and timing through both denoising stages."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        packs = list(_discover_packs()) or [NO_PACK]
+        optional = {}
+        for n, frame, strength in [(1, 32, 1.0), (2, 72, 0.7)]:
+            optional[f"guide_{n}"] = ("IMAGE",)
+            optional[f"frame_{n}"] = ("INT", {"default": frame, "min": 1})
+            optional[f"strength_{n}"] = ("FLOAT", {"default": strength, "min": 0.0, "max": 1.0, "step": 0.05})
+        return {
+            "required": {
+                "model_pack": (packs,),
+                "video": ("VIDEO",),
+                "reference": ("IMAGE",),
+                "prompt": ("STRING", {"multiline": True, "default": ""}),
+                "seed": ("INT", {"default": 0, "min": 0, "max": 2**31 - 1, "control_after_generate": True}),
+                "filename_prefix": ("STRING", {"default": "komfy/ltx25-layout"}),
+            },
+            "optional": optional,
+            "hidden": {"komfy_graph": "PROMPT"},
+        }
+
+    RETURN_TYPES = ()
+    FUNCTION = "render"
+    OUTPUT_NODE = True
+    CATEGORY = "Komfy/LTX MLX"
+
+    def render(self, model_pack, video, reference, prompt, seed, filename_prefix,
+               guide_1=None, frame_1=32, strength_1=1.0, guide_2=None, frame_2=72, strength_2=0.7,
+               komfy_graph=None):
+        if not prompt.strip():
+            raise ValueError("The prompt is empty")
+        w, h = video.get_dimensions()
+        frames = int(video.get_frame_count())
+        fps = float(video.get_frame_rate())
+        if w <= 0 or h <= 0 or w % 64 or h % 64:
+            raise ValueError(f"Layout size {w}x{h}: both dimensions must be multiples of 64")
+        if frames < 9 or (frames - 1) % 8:
+            raise ValueError(f"Layout has {frames} frames: export 8k + 1 frames (9, 17, ..., 129)")
+        if not fps.is_integer() or fps <= 0:
+            raise ValueError(f"Export the layout at a whole number of frames per second, got {fps:g}")
+        guides = [(guide_1, frame_1, strength_1), (guide_2, frame_2, strength_2)]
+        previous = None
+        for image, frame, _ in guides:
+            if image is None:
+                continue
+            if not 0 < frame < frames:
+                raise ValueError(f"Guide frame {frame} must be between 1 and {frames - 1}")
+            if previous is not None and frame - previous < kf.MIN_GAP:
+                raise ValueError(f"Put the second guide at least {kf.MIN_GAP} frames after the first")
+            previous = frame
+
+        pack = _resolve_pack(model_pack)
+        name = _default_lora(folder_paths.get_filename_list("loras"), LAYOUT_LORA)
+        adapter = folder_paths.get_full_path("loras", name) if name != NO_LORA else None
+        if not adapter:
+            raise RuntimeError(f"Layout to Render requires {LAYOUT_LORA} under models/loras")
+        # 0.18 uses -1 for the last frame. Keep the newer CLI separate.
+        binary = os.environ.get("KOMFY_LTX_LAYOUT_BIN", LAYOUT_BIN)
+        if not os.access(binary, os.X_OK):
+            raise RuntimeError(f"Layout CLI missing at {binary}. Set KOMFY_LTX_LAYOUT_BIN (see node README)")
+
+        _send_phase("prepare")
+        env = _child_env()
+        env["LTX2_LORA_MODE"] = "unfused"
+        out_path, stem, subfolder, _ = _output_path(filename_prefix, w, h)
+        with tempfile.TemporaryDirectory(prefix="komfy-layout-", dir=folder_paths.get_temp_directory()) as folder:
+            raw = os.path.join(folder, "render.mp4")
+            cmd = [
+                binary, "ic-lora", "--model", pack, "--low-ram", "--stage-2-ic-lora",
+                "--lora", adapter, "1.0", "--video-conditioning", _video_source(video, folder), "1.0",
+                "--image", _save_png(reference[0], folder, "reference.png"), "-1", "1.0", "guide",
+                "--prompt", prompt, "-W", str(w), "-H", str(h), "--frames", str(frames),
+                "--frame-rate", str(int(fps)), "--seed", str(seed), "--output", raw,
+            ]
+            for image, frame, strength in guides:
+                if image is not None:
+                    path = _save_png(image[0], folder, f"guide-{frame}.png")
+                    cmd += ["--image", path, str(frame), f"{strength:g}", "guide"]
+            print("[komfy-ltx-mlx] " + shlex.join(cmd))
+            mm.unload_all_models()
+            mm.soft_empty_cache()
+            _run(cmd, env, folder, stages=2)
+            if not os.path.isfile(raw):
+                raise RuntimeError(f"ltx-2-mlx exited without writing {raw}")
+            _send_phase("saving")
+            _finalize(raw, out_path, komfy_graph, env)
+            results = [{"filename": stem + ".mp4", "subfolder": subfolder, "type": "output"}]
+            return {"ui": {"images": results, "animated": (True,)}}
+
+
 class KomfyLTX25UpscaleMLX:
     """x2 upscale of an LTX clip (pixels, motion and mouth kept frame for
     frame), with an optional identity LoRA, through ltx-2-mlx ic-lora.
@@ -914,12 +1020,7 @@ class KomfyLTX25UpscaleMLX:
         try:
             _send_phase("prepare")
             env = _child_env()
-            source = video.get_stream_source()
-            if not isinstance(source, str):
-                path = os.path.join(tmpdir, "source.mp4")
-                with open(path, "wb") as f:
-                    f.write(source.read())
-                source = path
+            source = _video_source(video, tmpdir)
             raw_out = os.path.join(tmpdir, "upscale.mp4")
             cmd = [
                 binary, "ic-lora", "--single-stage",
@@ -1019,9 +1120,11 @@ def _run(cmd, env, cwd, stages=1):
 
 NODE_CLASS_MAPPINGS = {
     "KomfyLTX25MLX": KomfyLTX25MLX,
+    "KomfyLTX25LayoutMLX": KomfyLTX25LayoutMLX,
     "KomfyLTX25UpscaleMLX": KomfyLTX25UpscaleMLX,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
     "KomfyLTX25MLX": "LTX 2.5 (MLX) · Komfy",
+    "KomfyLTX25LayoutMLX": "LTX 2.5 Layout to Render (MLX) · Komfy",
     "KomfyLTX25UpscaleMLX": "LTX 2.5 video upscale x2 (MLX) · Komfy",
 }

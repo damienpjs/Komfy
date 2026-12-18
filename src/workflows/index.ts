@@ -18,6 +18,7 @@ import { ltx25A2v } from './ltx25-a2v';
 import { ltx25CastUpscale } from './ltx25-cast-upscale';
 import { ltx25Flf } from './ltx25-flf';
 import { ltx25I2v } from './ltx25-i2v';
+import { ltx25Layout } from './ltx25-layout';
 import { ltx25T2v } from './ltx25-t2v';
 import { ltx25Upscale } from './ltx25-upscale';
 import { soundEffect } from './sound-effect';
@@ -35,6 +36,7 @@ export const workflows: WorkflowManifest[] = [
   ltx25I2v,
   ltx25A2v,
   ltx25Flf,
+  ltx25Layout,
   voxcpmVoice,
   soundEffect,
   voiceIsolate,

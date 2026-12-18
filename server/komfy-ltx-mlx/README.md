@@ -2,7 +2,7 @@
 
 ComfyUI custom nodes that run **LTX 2.5 through MLX** on Apple Silicon, so the
 Komfy video workflows (text → video, image → video, image + voice → talking
-video, first/last frame, x2 video upscale) go through ComfyUI like every
+video, first/last frame, layout, x2 video upscale) go through ComfyUI like every
 other workflow: queue, progress, history, gallery and remix keep working.
 
 Why not run LTX 2.5 inside ComfyUI directly? On a Mac, PyTorch MPS is about
@@ -25,6 +25,39 @@ Every render uses the distilled plan. The CFG plans (`two_stage`,
 `two_stages_hq`, `one_stage`) were removed on 2026-11-21: with a character
 LoRA they spoke in voice-over and gave mannered gestures, and the final
 quality now comes from the x2 video upscale.
+
+## Layout to Render
+
+The experimental `KomfyLTX25LayoutMLX` node uses a shaded animation for
+motion and a still for appearance. The still is a pre-roll guide at -1.
+Version 0.18 interprets -1 as the last frame and lacks
+`--stage-2-ic-lora`. Install the tested revision separately, or point
+`KOMFY_LTX_LAYOUT_BIN` at a compatible executable. The other workflows
+keep their existing CLI.
+
+```sh
+git clone https://github.com/dgrauet/ltx-2-mlx ~/ltx-2-mlx-layout
+cd ~/ltx-2-mlx-layout
+git checkout fb838fbdde30b8f93b6bdf27099528946181c524
+uv sync --frozen --python 3.11
+```
+
+Accept the [Layout to Render model terms](https://huggingface.co/Lightricks/LTX-2.5-22b-IC-LoRA-Layout-To-Render)
+and place `ltx-2.5-22b-ic-lora-layout-to-render-1.0.safetensors` under
+`models/loras/ltx/ic-lora/`. Restart ComfyUI after installing the node.
+
+Export a constant-rate MP4 with integer fps, both sides divisible by 64
+and 8k + 1 frames (at least 9). Start with 512 × 768, 129 frames at 24 fps
+on a 64 GB Mac. Use a still with the same framing and describe the action,
+camera and sound. Try the layout alone with that reference first. Add
+one or two matching stills to clarify a specific moment. Frame numbers
+start at zero, with guides allowed from 1 through the last frame, at
+least eight frames apart. A guide that changes the set can break continuity.
+Check small props and fast contact frame by frame.
+
+The node uses the Q8 pack by default, low RAM mode and unfused LoRA
+weights, with layout conditioning at 1.0 on both stages. The output
+includes generated audio and the recipe for remix. Run one render at a time.
 
 ## Nodes
 

@@ -4,6 +4,8 @@ shows, and the contract with the app (test/fixtures/ltx-contract.json)."""
 import json
 import sys
 import textwrap
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -107,6 +109,64 @@ def test_refuses_a_lora_missing_on_disk():
     assert ltx._default_lora(["a.safetensors"], "nothing") == "None"
 
 
+# -- Layout to Render -------------------------------------------------------
+
+def layout_args(size=(512, 768), frames=129, fps=24):
+    video = SimpleNamespace(
+        get_dimensions=lambda: size, get_frame_count=lambda: frames,
+        get_frame_rate=lambda: fps, get_stream_source=lambda: "/source.mp4",
+    )
+    return dict(model_pack="pack", video=video, reference=["look"], prompt="Push in",
+                seed=42, filename_prefix="layout")
+
+
+@pytest.mark.parametrize("clip, guides, message", [
+    ({"size": (512, 736)}, {}, "multiples of 64"),
+    ({"frames": 128}, {}, "8k"),
+    ({"frames": 1}, {}, "8k"),
+    ({"fps": 23.976}, {}, "whole number"),
+    ({}, {"guide_1": ["a"], "frame_1": 129}, "between 1 and 128"),
+    ({}, {"guide_1": ["a"], "guide_2": ["b"], "frame_2": 39}, "at least 8"),
+])
+def test_layout_rejects_bad_timing_before_loading_models(clip, guides, message):
+    with pytest.raises(ValueError, match=message):
+        ltx.KomfyLTX25LayoutMLX().render(**layout_args(**clip), **guides)
+
+
+@pytest.mark.parametrize("guides", [{}, {"guide_1": ["a"], "guide_2": ["b"]}])
+def test_layout_keeps_control_in_both_stages(monkeypatch, tmp_path, guides):
+    args = layout_args()
+    graph = {"1": {"class_type": "KomfyLTX25LayoutMLX"}}
+    out = str(tmp_path / "layout.mp4")
+    monkeypatch.setattr(ltx, "_resolve_pack", lambda name: "/pack")
+    monkeypatch.setattr(ltx.folder_paths, "get_filename_list", lambda kind: [ltx.LAYOUT_LORA])
+    monkeypatch.setattr(ltx.folder_paths, "get_full_path", lambda kind, name: "/adapter")
+    monkeypatch.setenv("KOMFY_LTX_LAYOUT_BIN", sys.executable)
+    monkeypatch.setattr(ltx, "_output_path", lambda *a: (out, "layout", "", str(tmp_path)))
+    monkeypatch.setattr(ltx, "_save_png", lambda image, folder, name: image)
+
+    def run(cmd, env, folder, stages):
+        assert stages == 2 and "--stage-2-ic-lora" in cmd and "--low-ram" in cmd
+        assert env["LTX2_LORA_MODE"] == "unfused"
+        assert cmd[cmd.index("--video-conditioning") + 1] == "/source.mp4"
+        assert cmd[cmd.index("--frames") + 1] == "129"
+        expected = [["look", "-1", "1.0", "guide"]]
+        if guides:
+            expected += [["a", "32", "1", "guide"], ["b", "72", "0.7", "guide"]]
+        assert [cmd[i + 1:i + 5] for i, arg in enumerate(cmd) if arg == "--image"] == expected
+        Path(cmd[cmd.index("--output") + 1]).touch()
+
+    def finalize(src, dst, recipe, env):
+        assert recipe == graph and dst == out
+        Path(src).rename(dst)
+
+    monkeypatch.setattr(ltx, "_run", run)
+    monkeypatch.setattr(ltx, "_finalize", finalize)
+    result = ltx.KomfyLTX25LayoutMLX().render(**args, **guides, komfy_graph=graph)
+    assert Path(out).is_file()
+    assert result["ui"]["images"][0]["filename"] == "layout.mp4"
+
+
 # -- Phases -----------------------------------------------------------------
 
 def test_phase_message_carries_the_running_prompt_and_node(prompt_server):
@@ -180,7 +240,7 @@ def test_run_fails_with_the_log_tail(fake_cli, prompt_server):
         ltx._run([sys.executable, str(fake_cli), "3"], env=None, cwd=None)
 
 
-def test_registers_both_nodes():
-    assert set(ltx.NODE_CLASS_MAPPINGS) == {"KomfyLTX25MLX", "KomfyLTX25UpscaleMLX"}
+def test_registers_ltx_nodes():
+    assert set(ltx.NODE_CLASS_MAPPINGS) == {"KomfyLTX25MLX", "KomfyLTX25LayoutMLX", "KomfyLTX25UpscaleMLX"}
     assert ltx._round_to(1000, 64) == 1024
     assert ltx._round_to(1, 64) == 64

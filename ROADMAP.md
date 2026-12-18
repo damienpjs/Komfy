@@ -8,7 +8,7 @@ Mobile remote (iOS/Android) for the local ComfyUI pipeline (reference machine: M
 ## Where `develop` stands (2026-12-06)
 
 - **MVP (Sprints 1–5) shipped**, minus the on-device journeys and the first EAS Update publish, still open below.
-- **23 embedded workflows** behind four engine cards on the Create screen: Krea 2, FIBO 2.0 (quick edit), LTX 2.5 and Audio (VoxCPM2 voices, Stable Audio 3 sound effects, voice isolation, loudness). Full list in [Workflow catalogue](#workflow-catalogue).
+- **24 embedded workflows** behind four engine cards on the Create screen: Krea 2, FIBO 2.0 (quick edit), LTX 2.5 and Audio (VoxCPM2 voices, Stable Audio 3 sound effects, voice isolation, loudness). Full list in [Workflow catalogue](#workflow-catalogue).
 - **Post-MVP shipped**: the supervisor (remote on/off, live console, QR pairing), video and voice through out-of-process nodes (`komfy-ltx-mlx`, `komfy-voxcpm`, `komfy-faces`), the two-character video upscale, per-workflow presets, light and dark themes, CI on every pull request to `develop` (2026-12-07).
 - **Removed**: runtime workflow import and its manifest editor (2026-12-06), workflows are added as code only; prompt writing (`text2prompt`, `krea2-img2prompt`) and the prompt library (2026-12-09). See [Frozen decisions](#frozen-decisions).
 - **Daily install**: native Release build on the iPhone (`npm run native`, free personal team). The Expo Go + EAS Update path is documented but was never configured.
@@ -209,7 +209,7 @@ As grouped on the Create screen's engine cards (`src/workflows/catalog.ts`, `ENG
 | --------- | -------------------------------------------------------------------------------------------------------- |
 | Krea 2    | Image: `krea2-text2img`, `krea2-img2img`, `krea2-edit`, `krea2-depth` · Zones: Repaint family `krea2-anypaint-inpaint`, `krea2-draw-replace`, `inpaint-draw`, Detect `krea2-faceswap` · Frame and resolution: `krea2-outpaint`, `krea2-upscale` |
 | FIBO 2.0  | Quick edit family: `fibo2-edit`, `fibo2-zone`                                                             |
-| LTX 2.5   | Video family: `ltx25-t2v`, `ltx25-i2v`, `ltx25-a2v`, `ltx25-flf` · Upscale family: `ltx25-upscale`, `ltx25-cast-upscale`, `face-composite` |
+| LTX 2.5   | Video family: `ltx25-t2v`, `ltx25-i2v`, `ltx25-a2v`, `ltx25-flf`, `ltx25-layout` (experimental) · Upscale family: `ltx25-upscale`, `ltx25-cast-upscale`, `face-composite` |
 | Audio     | Voice: `voxcpm-voice` · Sound effects: `sound-effect` · Audio processing: `voice-isolate`, `audio-normalize` |
 
 ---
