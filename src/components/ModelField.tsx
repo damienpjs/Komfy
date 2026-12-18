@@ -59,6 +59,8 @@ export function ModelField({ field, value, options, onChange }: Props) {
 
   const hasList = options != null && options.length > 0;
   const missing = hasList && !options.includes(value);
+  const displayName = (name: string) =>
+    name === field.default && field.defaultLabel ? t(field.defaultLabel) : loraDisplayName(name);
   const needle = search.trim().toLowerCase();
   const shown = hasList
     ? needle === ''
@@ -82,7 +84,7 @@ export function ModelField({ field, value, options, onChange }: Props) {
       >
         <View style={styles.rowTitleWrap}>
           <Text style={styles.rowName} numberOfLines={1}>
-            {loraDisplayName(value)}
+            {displayName(value)}
           </Text>
           {loraDirName(value) !== '' && (
             <View style={styles.dirChip}>
@@ -176,7 +178,7 @@ export function ModelField({ field, value, options, onChange }: Props) {
                       ]}
                       numberOfLines={1}
                     >
-                      {loraDisplayName(item)}
+                      {displayName(item)}
                     </Text>
                     {loraDirName(item) !== '' && (
                       <View style={styles.dirChip}>

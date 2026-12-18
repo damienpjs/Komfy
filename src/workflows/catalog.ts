@@ -194,6 +194,7 @@ export const ENGINES: EngineCard[] = [
         title: 'catalog.sections.audioProcessing',
         entries: [
           single('isolate', 'voice-isolate', 'isolate', 'ROFORMER'),
+          single('ambience', 'audio-ambience', 'audio', 'ROFORMER / VOICE'),
           single('normalize', 'audio-normalize', 'normalize', 'FFMPEG'),
         ],
       },

@@ -21,6 +21,7 @@ export interface PatchTarget {
 /** One visibility condition on another field's value (cf. FieldBase.showWhen). */
 export type ShowCondition =
   | { key: string; equals: string | number }
+  | { key: string; notEquals: string | number }
   | { key: string; oneOf: (string | number)[] }
   | { key: string; filled: true };
 
@@ -84,6 +85,8 @@ export interface NumberField extends FieldBase {
   min?: number;
   max?: number;
   integer?: boolean;
+  /** A hidden control on the same node is patched back to its default. */
+  resetWhenHidden?: boolean;
 }
 
 /** Seed: random by default, optional fixed value. */
@@ -111,6 +114,12 @@ export interface ModelField extends FieldBase {
   extraTargets?: ExtraTargets;
   /** Frozen graph value — used until the user picks something else. */
   default: string;
+  /** Translated label for a sentinel default, e.g. the original voice. */
+  defaultLabel?: string;
+  /** When shown, a nonempty selection other than None is required. */
+  required?: boolean;
+  /** A hidden choice on the same node is patched back to its default. */
+  resetWhenHidden?: boolean;
   /**
    * Case-insensitive regex narrowing the offered files to the compatible
    * family (e.g. 'krea2'); when nothing matches, the full list is offered.
@@ -801,6 +810,7 @@ export function isFieldShown(field: WorkflowField, values: FieldValues): boolean
 function holds(cond: ShowCondition, values: FieldValues): boolean {
   const v = values[cond.key];
   if ('filled' in cond) return v != null && v !== '';
+  if ('notEquals' in cond) return v != null && v !== cond.notEquals;
   if ('oneOf' in cond) return (typeof v === 'string' || typeof v === 'number') && cond.oneOf.includes(v);
   return v === cond.equals;
 }

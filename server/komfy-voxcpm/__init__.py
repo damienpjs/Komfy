@@ -435,6 +435,31 @@ def _convert(source, speaker, tmpdir, env, seed, what):
     return converted
 
 
+def _synthesize(said, speaker, prompt_wav, transcript, cfg, steps, seed, device, tmpdir, env):
+    root, python, checkpoints, asr = _voxcpm_paths()
+    speech = os.path.join(tmpdir, "speech.wav")
+    job = {
+        "checkpoints": checkpoints,
+        "asr": asr,
+        "text": said,
+        "speaker": speaker,
+        "prompt_wav": prompt_wav,
+        "prompt_text": transcript,
+        "cfg": cfg,
+        "steps": steps,
+        "seed": int(seed),
+        "device": device,
+        "output": speech,
+    }
+    job_path = os.path.join(tmpdir, "job.json")
+    with open(job_path, "w", encoding="utf-8") as f:
+        json.dump(job, f)
+    _run([python, RUNNER, job_path], env, root, "VoxCPM2")
+    if not os.path.isfile(speech):
+        raise RuntimeError("VoxCPM2 exited without writing the speech")
+    return speech
+
+
 def _render_clip(speech, out_path, graph, folder, env):
     """The speech as an mp4: the whole waveform drawn dim, lit from left to
     right as it plays, AAC audio, and the API graph in the `prompt` tag
@@ -579,7 +604,6 @@ class KomfyVoxCPM:
         problem = _install_problem()
         if problem is not None:
             raise RuntimeError(f"VoxCPM2 is not installed: {problem}. See server/komfy-voxcpm/README.md")
-        root, python, checkpoints, asr = _voxcpm_paths()
         task = task or "say"
         if task not in TASKS:
             raise ValueError(f"task {task} is not one of {', '.join(TASKS)}")
@@ -693,32 +717,13 @@ class KomfyVoxCPM:
                     said = f"({description})" + sample_text.strip()
                 else:
                     said = (_style_prefix(emotion, style) if not use_clip else "") + text.strip()
-                speech = os.path.join(tmpdir, "speech.wav")
-                job = {
-                    "checkpoints": checkpoints,
-                    "asr": asr,
-                    "text": said,
-                    "speaker": speaker,
-                    "prompt_wav": prompt_wav,
-                    "prompt_text": transcript,
-                    "cfg": cfg,
-                    "steps": steps,
-                    "seed": int(seed),
-                    "device": device,
-                    "output": speech,
-                }
-                job_path = os.path.join(tmpdir, "job.json")
-                with open(job_path, "w", encoding="utf-8") as f:
-                    json.dump(job, f)
-
                 tone = ("design" if designing
                         else f"clip ({'converted' if convert_tone else 'as is'})" if use_clip
                         else f"emotion={emotion}" + (f" style={style.strip()!r}" if style.strip() else ""))
                 print(f"[komfy-voxcpm] voice={who} {tone} "
                       f"cfg={cfg:g} steps={steps} seed={seed} device={device}")
-                _run([python, RUNNER, job_path], env, root, "VoxCPM2")
-                if not os.path.isfile(speech):
-                    raise RuntimeError("VoxCPM2 exited without writing the speech")
+                speech = _synthesize(said, speaker, prompt_wav, transcript, cfg, steps, seed,
+                                     device, tmpdir, env)
 
             _render_clip(speech, out_path, komfy_graph, tmpdir, env)
             if save_path and not os.path.isfile(save_path):
@@ -735,16 +740,19 @@ class KomfyVoxCPM:
 from .isolate import KomfyVoiceIsolate  # noqa: E402
 from .normalize import KomfyAudioNormalize  # noqa: E402
 from .sfx import KomfySoundEffect  # noqa: E402
+from .ambience import KomfyAudioAmbience  # noqa: E402
 
 NODE_CLASS_MAPPINGS = {
     "KomfyVoxCPM": KomfyVoxCPM,
     "KomfyVoiceIsolate": KomfyVoiceIsolate,
     "KomfyAudioNormalize": KomfyAudioNormalize,
     "KomfySoundEffect": KomfySoundEffect,
+    "KomfyAudioAmbience": KomfyAudioAmbience,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
     "KomfyVoxCPM": "VoxCPM2 voice · Komfy",
     "KomfyVoiceIsolate": "Isolate a voice · Komfy",
     "KomfyAudioNormalize": "Normalize an audio · Komfy",
     "KomfySoundEffect": "Sound effect (FP32 decode) · Komfy",
+    "KomfyAudioAmbience": "Ambience and voice · Komfy",
 }

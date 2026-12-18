@@ -131,6 +131,15 @@ export function validate(
         errors[field.key] = i18n.t('validation.required');
       }
     }
+    if (field.kind === 'model' && field.required &&
+        (typeof value !== 'string' || value === '' || value === 'None')) {
+      errors[field.key] = i18n.t('validation.modelRequired');
+    }
+    if (manifest.id === 'ltx25-t2v' && field.kind === 'model' && field.key === 'voicePreset' &&
+        typeof value === 'string' && value !== field.default &&
+        !nodeAcceptsInput(manifest, nodeInfo, field.target.nodeId, field.target.input)) {
+      errors[field.key] = i18n.t('wf.ltx25.voicePresetOutdated');
+    }
     if (field.kind === 'image' && field.required) {
       if (typeof value !== 'string' || value === '') {
         errors[field.key] = i18n.t('validation.imageRequired');
@@ -850,7 +859,9 @@ export function patchGraph(
         }
         break;
       case 'number': {
-        const n = parseNumber(value ?? field.default);
+        const n = parseNumber(
+          field.resetWhenHidden && !isFieldShown(field, values) ? field.default : value ?? field.default,
+        );
         // A number may drive a node an earlier select toggled off (e.g. the
         // distilled-LoRA strengths, removed with their loaders): the value is
         // then moot — skip rather than throw on the missing node.
@@ -886,16 +897,20 @@ export function patchGraph(
         }
         applyPatch(graph, field.target, String(value ?? ''));
         break;
-      case 'model':
+      case 'model': {
         // Same guard as `text`/`number`/`seed`: the loader may belong to a
         // branch an earlier select dropped (the upscale "sans diffusion" mode
         // removes the KREA2 loaders outright).
         if (!graph[field.target.nodeId]) break;
-        applyModelValue(graph, field, String(value ?? field.default));
+        const model = String(
+          field.resetWhenHidden && !isFieldShown(field, values) ? field.default : value ?? field.default,
+        );
+        applyModelValue(graph, field, model);
         for (const target of field.extraTargets ?? []) {
-          applyPatch(graph, target, String(value ?? field.default));
+          applyPatch(graph, target, model);
         }
         break;
+      }
       case 'modelSource':
         insertModelSource(graph, field, resolveModelSource(field, value));
         break;

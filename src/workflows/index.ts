@@ -1,5 +1,6 @@
 /** Registry of the embedded workflows (one file per workflow). */
 
+import { audioAmbience } from './audio-ambience';
 import { audioNormalize } from './audio-normalize';
 import { faceComposite } from './face-composite';
 import { fibo2Edit } from './fibo2-edit';
@@ -40,6 +41,7 @@ export const workflows: WorkflowManifest[] = [
   voxcpmVoice,
   soundEffect,
   voiceIsolate,
+  audioAmbience,
   audioNormalize,
   ltx25Upscale,
   ltx25CastUpscale,

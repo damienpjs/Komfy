@@ -78,6 +78,19 @@ def _isolate_choices():
     return [ISOLATE_ENGINE] if problem is None else [f"unavailable: {problem}"]
 
 
+def _separate(mix, voice, folder, env, ambience=None):
+    root, python, models = _isolate_paths()
+    job = {"models": models, "model": ISOLATE_MODEL, "input": mix, "output": voice}
+    if ambience is not None:
+        job["ambience"] = ambience
+    job_path = os.path.join(folder, "isolate-job.json")
+    with open(job_path, "w", encoding="utf-8") as f:
+        json.dump(job, f)
+    _run([python, ISOLATE_RUNNER, job_path], env, root, "Voice isolation")
+    if not os.path.isfile(voice) or (ambience is not None and not os.path.isfile(ambience)):
+        raise RuntimeError("The isolation exited without writing its requested stems")
+
+
 class KomfyVoiceIsolate:
     """The voice of a clip, without its music or background noise."""
 
@@ -106,7 +119,6 @@ class KomfyVoiceIsolate:
         if problem is not None:
             raise RuntimeError(f"Voice isolation is not installed: {problem}. "
                                "See server/komfy-voxcpm/README.md")
-        root, python, models = _isolate_paths()
         tmpdir = tempfile.mkdtemp(prefix="komfy-isolate-", dir=folder_paths.get_temp_directory())
         try:
             env = _child_env()
@@ -119,14 +131,8 @@ class KomfyVoiceIsolate:
             # The rate and layout the model was trained on.
             mix = _to_wav(raw, os.path.join(tmpdir, "mix.wav"), env, channels=2, rate=44100)
             voice = os.path.join(tmpdir, "voice.wav")
-            job = {"models": models, "model": ISOLATE_MODEL, "input": mix, "output": voice}
-            job_path = os.path.join(tmpdir, "isolate-job.json")
-            with open(job_path, "w", encoding="utf-8") as f:
-                json.dump(job, f)
             print(f"[komfy-voxcpm] isolating the voice of a {seconds:.1f} s clip ({engine})")
-            _run([python, ISOLATE_RUNNER, job_path], env, root, "Voice isolation")
-            if not os.path.isfile(voice):
-                raise RuntimeError("The isolation exited without writing the voice")
+            _separate(mix, voice, tmpdir, env)
             _render_clip(voice, out_path, komfy_graph, tmpdir, env)
             results = [{"filename": stem + ".mp4", "subfolder": subfolder, "type": "output"}]
             return {"ui": {"images": results, "animated": (True,)}}

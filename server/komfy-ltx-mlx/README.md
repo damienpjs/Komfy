@@ -79,6 +79,8 @@ includes generated audio and the recipe for remix. Run one render at a time.
 | `ingredients_lora` / `ingredients_strength` | The Ingredients IC-LoRA for 2.5 and its strength (1.0 recommended) |
 | `reference_strength` | Strength of the reference sheet video (`--video-conditioning`) |
 | `voice` | Optional AUDIO (core LoadAudio): switches the render to `ltx-2-mlx a2v --distilled` (see below) |
+| `voice_preset` | Optional saved voice, text-to-video only: after generation, convert the speech while keeping its background |
+| `ambience_db` | Background gain when a voice preset is used, relative to the generated level (default 0 dB) |
 | `voice_normalize` | Bring the voice to about -16 LUFS first (default on) |
 | `lip_sync_hint` | Append a sentence describing the articulation to the prompt (default on) |
 | `silence_after` | Seconds of silence added after the voice, lengthening the clip (default 0) |
