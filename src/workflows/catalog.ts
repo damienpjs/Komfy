@@ -154,6 +154,7 @@ export const ENGINES: EngineCard[] = [
               { manifestId: 'ltx25-i2v', mode: 'catalog.modes.fromImage', icon: 'i2v' },
               { manifestId: 'ltx25-a2v', mode: 'catalog.modes.fromVoice', icon: 'a2v' },
               { manifestId: 'ltx25-flf', mode: 'catalog.modes.firstLast', icon: 'flf' },
+              { manifestId: 'ltx25-layout', mode: 'catalog.modes.layout', icon: 'layout' },
             ],
           },
           {

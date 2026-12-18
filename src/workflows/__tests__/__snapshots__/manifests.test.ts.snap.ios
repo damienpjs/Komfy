@@ -582,6 +582,21 @@ exports[`ltx25-i2v patches every field onto its node 1`] = `
 }
 `;
 
+exports[`ltx25-layout patches every field onto its node 1`] = `
+{
+  "1.frame_1": 31,
+  "1.frame_2": 71,
+  "1.prompt": "prompt from the test",
+  "1.seed": 123456789,
+  "1.strength_1": 0.5,
+  "1.strength_2": 0.85,
+  "2.file": "video.mp4",
+  "3.image": "image.png",
+  "4.image": "guide1.png",
+  "5.image": "guide2.png",
+}
+`;
+
 exports[`ltx25-t2v patches every field onto its node 1`] = `
 {
   "1.duration": 12.5,

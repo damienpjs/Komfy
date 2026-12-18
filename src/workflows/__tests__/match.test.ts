@@ -70,6 +70,23 @@ describe('model shapes', () => {
   });
 });
 
+describe('layout guides', () => {
+  const m = getWorkflow('ltx25-layout')!;
+
+  it.each([['', ''], ['a.png', ''], ['', 'b.png']])('restores a layout with guides "%s" and "%s"', (guide1, guide2) => {
+    const values: FieldValues = { ...filledValues(m), guide1, guide2 };
+    const graph = patchGraph(m, values);
+    expect(Object.values(graph).filter((n) => n.class_type === 'LoadImage')).toHaveLength(
+      1 + [guide1, guide2].filter(Boolean).length,
+    );
+    const out = matched(remix(m, values, workflows));
+    expect(out.values.image).toBe(values.image);
+    expect(out.values.video).toBe(values.video);
+    expect(out.values.guide1 ?? '').toBe(guide1);
+    expect(out.values.guide2 ?? '').toBe(guide2);
+  });
+});
+
 describe('zones', () => {
   const m = getWorkflow('krea2-faceswap')!;
   const values = filledValues(m);

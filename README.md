@@ -20,7 +20,7 @@ themselves (`docs/api-notes.md`) are local working files, not published.
 ## Architecture
 
 <img src="./docs/architecture.png" width="100%"
-     alt="Komfy architecture, C4 container view. On the phone, the Expo app builds graphs from the 20 embedded workflows and keeps its settings and presets in AsyncStorage. Every call crosses the Tailscale tailnet, with no LAN mode and no port forwarding. On the local machine, the app queues graphs on ComfyUI (port 8188, no authentication), which loads the komfy-listing, komfy-ltx-mlx, komfy-faces and komfy-voxcpm custom nodes and reads models and writes outputs on disk. A standalone Node supervisor (port 8189, token) starts, stops and tails ComfyUI.">
+     alt="Komfy architecture, C4 container view. On the phone, the Expo app builds graphs from the embedded workflows and keeps its settings and presets in AsyncStorage. Every call crosses the Tailscale tailnet, with no LAN mode and no port forwarding. On the local machine, the app queues graphs on ComfyUI (port 8188, no authentication), which loads the komfy-listing, komfy-ltx-mlx, komfy-faces and komfy-voxcpm custom nodes and reads models and writes outputs on disk. A standalone Node supervisor (port 8189, token) starts, stops and tails ComfyUI.">
 
 ## Prerequisites
 
@@ -60,7 +60,7 @@ Server side:
     [yijunwang2/krea2-anypaint](https://huggingface.co/yijunwang2/krea2-anypaint),
     placed in `models/loras/krea2/`;
   - Video (LTX 2.5, Apple Silicon only: text, image, image + voice,
-    keyframes from a first to a last image, x2 video upscale): the bundled
+    keyframes from a first to a last image, layout, x2 video upscale): the bundled
     [`server/komfy-ltx-mlx`](./server/komfy-ltx-mlx) nodes plus
     [ltx-2-mlx](https://github.com/dgrauet/ltx-2-mlx) 0.18+ and an LTX 2.5
     MLX pack (`dgrauet/ltx-2.5-mlx-q8` on 64 GB), see step 5 below;
@@ -217,6 +217,10 @@ nothing below assumes a Mac.
    38 min, audio kept). "Use" in the viewer chains each step, prefilled.
    Details (pack discovery, env overrides, memory levers):
    [server/komfy-ltx-mlx/README.md](./server/komfy-ltx-mlx/README.md).
+
+   **Layout to Render** (experimental) takes a 3D preview video, an
+   appearance reference and up to two optional guide images. It needs a
+   [separate MLX build and Layout adapter](./server/komfy-ltx-mlx/README.md#layout-to-render).
 
    A take with two characters, each with its own LoRA, goes through
    **Upscale a video ▸ Duo** instead: one x2 pass per character
