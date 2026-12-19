@@ -48,6 +48,8 @@ export function phaseLabel(t: TFunction, phase: JobPhase): string {
       return t('job.phaseDenoising');
     case 'decoding':
       return t('job.phaseDecoding');
+    case 'mixing':
+      return t('job.phaseMixing');
     case 'saving':
       return t('job.phaseSaving');
     default:

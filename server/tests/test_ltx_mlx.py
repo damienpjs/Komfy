@@ -169,6 +169,63 @@ def test_layout_keeps_control_in_both_stages(monkeypatch, tmp_path, guides):
 
 # -- Phases -----------------------------------------------------------------
 
+@pytest.mark.parametrize("conversion_fails", [False, True])
+def test_text_to_video_mixes_only_after_generation_and_preserves_a_failed_take(
+        monkeypatch, tmp_path, conversion_fails):
+    out = str(tmp_path / "take.mp4")
+    seen = []
+
+    def check_voice(voice, gain):
+        assert voice == "saved.wav" and gain == -6
+        seen.append("check")
+        return "sample.wav"
+
+    def convert(source, speaker, folder, seed, gain):
+        assert Path(source).is_file()
+        assert (speaker, seed, gain) == ("sample.wav", 42, -6)
+        seen.append("mix")
+        if conversion_fails:
+            raise RuntimeError("converter failed")
+        return "mixed.wav"
+
+    mixer = SimpleNamespace(check_conversion=check_voice, convert_soundtrack=convert)
+    monkeypatch.setattr(ltx, "_ambience_node", lambda: mixer)
+    monkeypatch.setattr(ltx, "_resolve_pack", lambda name: "/pack")
+    monkeypatch.setattr(ltx, "_binary", lambda: sys.executable)
+    monkeypatch.setattr(ltx, "_output_path", lambda *a: (out, "take", "", str(tmp_path)))
+
+    def run(cmd, env, folder, stages):
+        seen.append("render")
+        Path(cmd[cmd.index("--output") + 1]).touch()
+
+    def finalize(src, dst, recipe, env, **kwargs):
+        seen.append("save")
+        if conversion_fails:
+            assert recipe["1"]["inputs"]["voice_preset"] == "None"
+            assert dst.endswith("original.mp4")
+        else:
+            assert kwargs == {"audio_from": "mixed.wav", "encode_audio": True}
+            assert dst == out
+        Path(src).rename(dst)
+
+    monkeypatch.setattr(ltx, "_run", run)
+    monkeypatch.setattr(ltx, "_finalize", finalize)
+    graph = {"1": {"class_type": "KomfyLTX25MLX", "inputs": {"voice_preset": "saved.wav"}}}
+    args = dict(model_pack="pack", prompt="Hello", width=384, height=640, fit_to_image=False,
+                duration=3, frame_rate=24, seed=42, first_strength=1.0, last_strength=1.0,
+                lora_name="None", lora_strength=1.0, audio=True, low_ram=False,
+                tile_frames=1, save_last_frame=False, filename_prefix="take",
+                voice_preset="saved.wav", ambience_db=-6, komfy_graph=graph)
+    if conversion_fails:
+        with pytest.raises(RuntimeError, match="Original video saved"):
+            ltx.KomfyLTX25MLX().generate(**args)
+        assert (tmp_path / "takeoriginal.mp4").is_file()
+    else:
+        assert ltx.KomfyLTX25MLX().generate(**args)["ui"]["images"][0]["filename"] == "take.mp4"
+    assert seen == ["check", "render", "mix", "save"]
+    assert graph["1"]["inputs"]["voice_preset"] == "saved.wav"
+
+
 def test_phase_message_carries_the_running_prompt_and_node(prompt_server):
     ltx._send_phase("denoising", 1, 2)
     ltx._send_phase("decoding")

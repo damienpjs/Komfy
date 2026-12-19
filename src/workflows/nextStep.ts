@@ -21,6 +21,7 @@
 import type { PromptGraph } from '../api/types';
 import type { GalleryImage } from '../hooks/useGallery';
 import { inputRef, outputRef } from '../utils/annotated';
+import { AMBIENCE_TASK } from './audio-ambience';
 import type { SourceSeeds } from './match';
 import type { FieldValues } from './types';
 import {
@@ -76,6 +77,24 @@ export function nextStepTargets(image: GalleryImage, recipe: PromptGraph | null)
   // `text`: Whisper transcribes those.
   const talk: UseInTarget = { manifestId: 'ltx25-a2v', label: 'viewer.useVoice', values: { voice: ref } };
   const normalize: UseInTarget = { manifestId: 'audio-normalize', label: 'viewer.useNormalize', values: { clip: ref } };
+  const extractAmbience: UseInTarget = {
+    manifestId: 'audio-ambience', label: 'viewer.useExtractAmbience',
+    values: { task: AMBIENCE_TASK.extract, clip: ref },
+  };
+  const replaceWithAmbience: UseInTarget = {
+    manifestId: 'audio-ambience', label: 'viewer.useReplaceWithAmbience',
+    values: { task: AMBIENCE_TASK.convert, clip: ref },
+  };
+  const sayWithAmbience: UseInTarget = {
+    manifestId: 'audio-ambience', label: 'viewer.useSayWithAmbience',
+    values: { task: AMBIENCE_TASK.say, clip: ref },
+  };
+  const ambience = recipe && Object.values(recipe).find((n) => n.class_type === 'KomfyAudioAmbience');
+  if (ambience) {
+    return ambience.inputs.task === 'extract'
+      ? [sayWithAmbience, normalize]
+      : [talk, extractAmbience, replaceWithAmbience, normalize];
+  }
   const cleaned = recipe ? Object.values(recipe).filter((n) => CLEANED_NODES.has(n.class_type)) : [];
   if (cleaned.length > 0) {
     const keep: FieldValues = { task: VOXCPM_TASK.create, createFrom: VOXCPM_CREATE_RECORDING, sample: ref };
@@ -141,6 +160,9 @@ export function nextStepTargets(image: GalleryImage, recipe: PromptGraph | null)
   return [
     { manifestId: 'ltx25-upscale', label: 'viewer.useUpscale', values, seeds },
     { manifestId: 'ltx25-cast-upscale', label: 'viewer.useCastUpscale', values: cast, seeds },
+    extractAmbience,
+    replaceWithAmbience,
+    sayWithAmbience,
     { manifestId: 'voice-isolate', label: 'viewer.useIsolate', values: { clip: ref } },
     normalize,
   ];

@@ -69,22 +69,38 @@ def main():
 
     refuse_downloads(job["models"])
     progress(5, "loading the model")
+    separate_ambience = "ambience" in job
     separator = Separator(
         log_level=logging.WARNING,
         model_file_dir=job["models"],
         output_dir=os.path.dirname(job["output"]),
         sample_rate=44100,
+        **({"normalization_threshold": 1.0, "amplification_threshold": 0.0}
+           if separate_ambience else {}),
     )
     separator.load_model(job["model"])
     progress(20, "model loaded")
     report_chunks(mdxc_separator, 20, 95)
 
     audio, rate = sf.read(job["input"], dtype="float32", always_2d=True)
-    stems = separator.separate_numpy(audio, rate)
+    # Keep both stems on the mix's original scale. Lower the input to leave
+    # headroom for the separator's individual stem peak normalization.
+    gain = min(1.0, 0.5 / max(float(np.max(np.abs(audio))), 1e-10)) if separate_ambience else 1.0
+    stems = separator.separate_numpy(audio * gain, rate)
     voice = next((v for k, v in stems.items() if k.lower() == "vocals"), None)
     if voice is None:
         fail(f"The model gave no vocals stem (stems: {', '.join(stems)})")
     voice = np.asarray(voice, dtype=np.float32)
+    if separate_ambience:
+        voice /= gain
+        if voice.shape != audio.shape:
+            fail(f"Separated voice shape {voice.shape} differs from the mix {audio.shape}")
+        sf.write(job["output"], voice, rate, subtype="FLOAT")
+        # A mixture-consistent residual preserves the original background,
+        # including its stereo layout and relative loudness.
+        sf.write(job["ambience"], audio - voice, rate, subtype="FLOAT")
+        progress(100, "voice and ambience separated")
+        return
     peak = float(np.max(np.abs(voice))) if voice.size else 0.0
     if peak < 1e-4:
         fail("No voice found in this clip: the model heard only background")

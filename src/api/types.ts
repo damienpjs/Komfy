@@ -227,6 +227,7 @@ export type KomfyPhase =
   | 'encoding'
   | 'denoising'
   | 'decoding'
+  | 'mixing'
   | 'saving';
 
 /**

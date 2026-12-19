@@ -360,7 +360,7 @@ def _prepare_voice(raw, seconds, normalize, folder, env):
     return out
 
 
-def _finalize(src, dst, graph, env, audio_from=None):
+def _finalize(src, dst, graph, env, audio_from=None, encode_audio=False):
     """Moves the CLI's mp4 to `dst`, re-muxed without re-encoding: the API
     graph goes into the `prompt` tag (where ComfyUI's SaveVideo puts it), so
     the recipe outlives the server history, and `audio_from` (the source of
@@ -369,10 +369,12 @@ def _finalize(src, dst, graph, env, audio_from=None):
     ffmpeg = shutil.which("ffmpeg", path=env["PATH"])
     cmd = [ffmpeg or "ffmpeg", "-y", "-v", "error", "-i", src]
     if audio_from:
-        cmd += ["-i", audio_from, "-map", "0:v", "-map", "1:a?"]
+        cmd += ["-i", audio_from, "-map", "0:v", "-map", "1:a" if encode_audio else "1:a?"]
     else:
         cmd += ["-map", "0"]
     cmd += ["-c", "copy"]
+    if encode_audio:
+        cmd += ["-c:a", "aac", "-b:a", "256k"]
     if graph:
         cmd += ["-movflags", "use_metadata_tags", "-metadata", "prompt=" + json.dumps(graph)]
     cmd += [dst]
@@ -550,6 +552,16 @@ def _child_phase(label):
 # Node
 # --------------------------------------------------------------------------
 
+def _ambience_node():
+    # Custom node packs can be installed and loaded independently. Resolve the
+    # optional audio pack through ComfyUI's registry after both have loaded.
+    try:
+        from nodes import NODE_CLASS_MAPPINGS
+    except ImportError:
+        return None
+    return NODE_CLASS_MAPPINGS.get("KomfyAudioAmbience")
+
+
 class KomfyLTX25MLX:
     """LTX 2.5 text/image/first-last-frame to video + audio, through MLX."""
 
@@ -557,6 +569,8 @@ class KomfyLTX25MLX:
     def INPUT_TYPES(cls):
         packs = list(_discover_packs().keys()) or [NO_PACK]
         loras = [NO_LORA] + folder_paths.get_filename_list("loras")
+        mixer = _ambience_node()
+        voices = mixer.conversion_presets() if mixer else ["None"]
         return {
             "required": {
                 "model_pack": (packs, {"tooltip": "ltx-2-mlx model pack (LTX 2.5 q8 recommended on 64 GB)"}),
@@ -593,6 +607,14 @@ class KomfyLTX25MLX:
                 "filename_prefix": ("STRING", {"default": "komfy/ltx25"}),
             },
             "optional": {
+                "voice_preset": (voices, {
+                    "default": "None",
+                    "tooltip": "Text to video: convert the generated speech into this saved voice",
+                }),
+                "ambience_db": ("FLOAT", {
+                    "default": 0.0, "min": -60.0, "max": 12.0, "step": 1.0,
+                    "tooltip": "When converting the voice, the background level relative to the generated audio",
+                }),
                 "first_image": ("IMAGE",),
                 "last_image": ("IMAGE",),
                 # LoRAs after lora_name, all fused together (`--lora` repeated):
@@ -649,7 +671,7 @@ class KomfyLTX25MLX:
     CATEGORY = "Komfy/LTX MLX"
 
     @classmethod
-    def IS_CHANGED(cls, keyframes="", **_):
+    def IS_CHANGED(cls, keyframes="", voice_preset="None", audio=True, **_):
         """Keyframe pictures are files named in a string, not LoadImage nodes
         (whose own IS_CHANGED hashes their file): without this, a picture
         regenerated at the same path would let ComfyUI serve the old clip
@@ -658,16 +680,25 @@ class KomfyLTX25MLX:
             timeline = kf.parse(keyframes)
         except ValueError:
             return keyframes
-        if timeline is None:
+        has_preset = audio and voice_preset not in ("None", "")
+        if timeline is None and not has_preset:
             return ""
         digest = hashlib.sha256()
-        for key in timeline[1]:
+        for key in timeline[1] if timeline else []:
             digest.update(key.image.encode())
             try:
                 st = os.stat(_keyframe_source(key.image))
                 digest.update(f"{st.st_size}:{st.st_mtime_ns}".encode())
             except (OSError, ValueError):
                 pass  # generate() reports the missing file
+        if has_preset:
+            path = folder_paths.get_full_path("voices", voice_preset)
+            if path:
+                try:
+                    st = os.stat(path)
+                    digest.update(f"{voice_preset}:{st.st_size}:{st.st_mtime_ns}".encode())
+                except OSError:
+                    pass  # generate() reports the missing file
         return digest.hexdigest()
 
     def generate(self, model_pack, prompt, width, height, fit_to_image,
@@ -676,7 +707,7 @@ class KomfyLTX25MLX:
                  first_image=None, last_image=None, ref_1=None, ref_2=None, ref_3=None,
                  ingredients_lora=NO_LORA, ingredients_strength=1.0, reference_strength=1.0,
                  voice=None, voice_normalize=True, lip_sync_hint=True, silence_after=0.0,
-                 extra_loras="", keyframes="", komfy_graph=None):
+                 extra_loras="", keyframes="", komfy_graph=None, voice_preset="None", ambience_db=0.0):
         pack = _resolve_pack(model_pack)
         binary = _binary()
         if not prompt.strip():
@@ -690,6 +721,14 @@ class KomfyLTX25MLX:
             # Measured on 0.18: with a start image the clip leaves it after
             # frame 0 and films the sheet. Fail before a 13-minute render.
             raise ValueError("Character references work in text to video only: remove the first image")
+        mixer = speaker = None
+        if audio and voice_preset not in ("None", ""):
+            if first_image is not None or voice is not None:
+                raise ValueError("A saved voice preset is supported in text to video only")
+            mixer = _ambience_node()
+            if mixer is None:
+                raise RuntimeError("The voice preset needs the updated komfy-voxcpm node pack")
+            speaker = mixer.check_conversion(voice_preset, ambience_db)
         # Resolved before anything heavy: a missing file fails in a second.
         loras = _resolve_loras(lora_name, lora_strength, extra_loras)
         voice_seconds = None
@@ -816,8 +855,29 @@ class KomfyLTX25MLX:
 
             if not os.path.isfile(raw_out):
                 raise RuntimeError(f"ltx-2-mlx exited without writing {raw_out}")
-            _send_phase("saving")
-            _finalize(raw_out, out_path, komfy_graph, env)
+            if mixer is not None:
+                _send_phase("mixing")
+                try:
+                    track = mixer.convert_soundtrack(raw_out, speaker, tmpdir, seed, ambience_db)
+                    _send_phase("saving")
+                    _finalize(raw_out, out_path, komfy_graph, env, audio_from=track, encode_audio=True)
+                except mm.InterruptProcessingException:
+                    raise
+                except Exception as exc:
+                    # Preserve the expensive render if its soundtrack cannot be
+                    # converted. The job reports the actual conversion error.
+                    original = os.path.join(full_folder, stem + "original.mp4")
+                    if os.path.isfile(out_path):
+                        shutil.move(out_path, os.path.join(tmpdir, "failed-mix.mp4"))
+                    recipe = json.loads(json.dumps(komfy_graph)) if komfy_graph else None
+                    for node in (recipe or {}).values():
+                        if node["class_type"] == "KomfyLTX25MLX":
+                            node["inputs"]["voice_preset"] = "None"
+                    _finalize(raw_out, original, recipe, env)
+                    raise RuntimeError(f"Voice conversion failed. Original video saved as {original}: {exc}") from exc
+            else:
+                _send_phase("saving")
+                _finalize(raw_out, out_path, komfy_graph, env)
 
             results = [{"filename": stem + ".mp4", "subfolder": subfolder, "type": "output"}]
             if save_last_frame:

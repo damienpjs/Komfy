@@ -1,5 +1,13 @@
 // Jest Snapshot v1, https://goo.gl/fbAQLP
 
+exports[`audio-ambience patches every field onto its node 1`] = `
+{
+  "1.seed": 123456789,
+  "1.text": "prompt from the test",
+  "2.audio": "clip.wav",
+}
+`;
+
 exports[`audio-normalize patches every field onto its node 1`] = `
 {
   "2.audio": "clip.wav",

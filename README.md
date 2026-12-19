@@ -78,11 +78,15 @@ Server side:
     optionally [CosyVoice](https://github.com/FunAudioLLM/CosyVoice) for
     converting clips and tone clips from another voice, see step 6 below;
   - Voice isolation (the speech of a clip without its music or background
-    noise) and loudness normalization: the same
+    noise), ambience extraction and mixing, and loudness normalization: the same
     [`server/komfy-voxcpm`](./server/komfy-voxcpm) package, plus
     [python-audio-separator](https://github.com/nomadkaraoke/python-audio-separator)
     and a Mel-Band Roformer model in their own virtualenv for the isolation
     (normalization needs only ffmpeg), see step 6 below;
+    Text-to-video can optionally convert the generated speech to a saved
+    voice while retaining its background sound. The Audio card also offers
+    ambience extraction, voice replacement and a new spoken line over a
+    supplied background. These use the same installed voice and separation engines.
 - **Tailscale** connected (see Security).
 
 Development / phone side:

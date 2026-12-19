@@ -7,7 +7,7 @@
  *    ids, with the values the form had.
  */
 
-import { workflows } from '..';
+import { getWorkflow, workflows } from '..';
 import { matchGraph } from '../match';
 import { patchGraph, validate } from '../patch';
 import { danglingLinks, graphDiff, renumber } from '../../../test/graph';
@@ -99,4 +99,38 @@ describe.each(remixable.map((w) => [w.id, w] as const))('remix %s', (_id, manife
 it('embeds workflows with unique ids', () => {
   const ids = workflows.map((w) => w.id);
   expect(new Set(ids).size).toBe(ids.length);
+});
+
+describe('voice and ambience controls', () => {
+  const t2v = getWorkflow('ltx25-t2v')!;
+  const ambience = getWorkflow('audio-ambience')!;
+
+  it('patches a voice preset and ambience level, and clears the preset when audio is off', () => {
+    const values = { ...filledValues(t2v), audio: 0, voicePreset: 'saved.wav', ambienceDb: -6 };
+    const graph = patchGraph(t2v, values);
+    expect(graph[t2v.saveNodeId!].inputs).toMatchObject({ voice_preset: 'saved.wav', ambience_db: -6 });
+    expect(patchGraph(t2v, { ...values, audio: 1 })[t2v.saveNodeId!].inputs.voice_preset).toBe('None');
+    const remix = matchGraph(renumber(graph), workflows);
+    expect(remix).toMatchObject({ status: 'match', manifestId: t2v.id,
+      values: { voicePreset: 'saved.wav', ambienceDb: -6 } });
+  });
+
+  it('remixes an older text-to-video graph with its original voice', () => {
+    const graph = patchGraph(t2v, filledValues(t2v));
+    delete graph[t2v.saveNodeId!].inputs.voice_preset;
+    delete graph[t2v.saveNodeId!].inputs.ambience_db;
+    expect(matchGraph(graph, workflows)).toMatchObject({
+      status: 'match', manifestId: t2v.id, values: { voicePreset: 'None', ambienceDb: 0 },
+    });
+  });
+
+  it('requires a saved voice for both mixing modes, and ignores it for extraction', () => {
+    const values = filledValues(ambience);
+    expect(validate(ambience, { ...values, task: 1 })).toHaveProperty('voice');
+    expect(validate(ambience, { ...values, task: 2 })).toHaveProperty('voice');
+    expect(validate(ambience, { ...values, task: 1, voice: 'saved.wav' })).toEqual({});
+    expect(validate(ambience, { ...values, task: 2, voice: 'saved.wav' })).toEqual({});
+    const graph = patchGraph(ambience, { ...values, task: 0, voice: 'saved.wav' });
+    expect(graph[ambience.saveNodeId!].inputs.voice).toBe('None');
+  });
 });

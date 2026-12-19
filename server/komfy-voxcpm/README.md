@@ -168,6 +168,27 @@ commands above, and a directory junction (`mklink /J`) for the link.
 ffmpeg must be on the PATH (on a Mac, the Homebrew folders are added for a
 ComfyUI started with a bare PATH).
 
+## Ambience and voice
+
+`KomfyAudioAmbience` operates on the sound of an audio or video clip.
+It has three tasks:
+
+- `extract`: keep the background stem of Mel-Band Roformer, at its
+  original level (up to 10 minutes);
+- `convert`: isolate speech, convert it into a saved voice with CosyVoice3,
+  fit its duration to the source and mix it back over the separated
+  background (up to 30 s);
+- `say`: generate a new line in a saved voice using VoxCPM2,
+  then mix it over a supplied background. The longer track sets the length.
+
+The `ambience_db` input changes the background level relative to the source:
+0 dB keeps it, -6 dB helps when the background competes with the dialogue.
+The mix is attenuated as a whole only to prevent clipping. The same
+conversion pipeline is used by the optional saved voice of
+`KomfyLTX25MLX` text-to-video, which keeps the video stream unchanged.
+CosyVoice3 can change the emotional delivery, even when timing and words
+are preserved. All three tasks reuse the installations below.
+
 ## Voice isolation
 
 `KomfyVoiceIsolate` ("Isolate a voice · Komfy", isolate.py) keeps the speech

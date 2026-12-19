@@ -189,6 +189,15 @@ describe('nextStepTargets', () => {
     expect(nextStepTargets(image({}), null).map((t) => t.manifestId)).toEqual(['ltx25-i2v', 'ltx25-a2v', 'ltx25-flf']);
   });
 
+  it('uses an extracted ambience as the background for a new spoken line', () => {
+    const recipe: PromptGraph = { '1': { class_type: 'KomfyAudioAmbience', inputs: { task: 'extract' } } };
+    const targets = nextStepTargets(image({ isVideo: true, filename: 'ambience.mp4' }), recipe);
+    expect(targets[0]).toEqual({
+      manifestId: 'audio-ambience', label: 'viewer.useSayWithAmbience',
+      values: { task: 2, clip: 'komfy/ambience.mp4 [output]' },
+    });
+  });
+
   it('sends a generated voice to the talking video, back as a tone clip, and to a conversion', () => {
     const recipe: PromptGraph = { '1': { class_type: 'KomfyVoxCPM', inputs: { voice: 'Ana', text: ' Hello ' } } };
     const targets = nextStepTargets(image({ isVideo: true, filename: 'v.mp4' }), recipe);
