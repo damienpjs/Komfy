@@ -62,6 +62,7 @@ def test_modes_route_the_source_and_render_only_the_final_audio(task, monkeypatc
     seen = []
     voice = "saved.wav"
     monkeypatch.setattr(amb, "_require_isolation", lambda: None)
+    monkeypatch.setattr(amb, "_ffmpeg", lambda env: "ffmpeg")
     monkeypatch.setattr(amb, "_speaker", lambda name: voice)
     monkeypatch.setattr(amb, "_install_problem", lambda: None)
     monkeypatch.setattr(amb.KomfyAudioAmbience, "check_conversion", lambda *a: voice)
