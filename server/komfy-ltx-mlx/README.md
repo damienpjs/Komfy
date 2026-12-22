@@ -68,7 +68,8 @@ sizes the clip and follows the person; the app's graph then replaces them on
 the first frame (KREA2 Edit) and reads the clip's depth (Depth Anything V2);
 `KomfyGenjutsuMLX` films the edited still with that depth as the layout. A
 first frame made elsewhere can replace the KREA2 step: same pose and framing
-as the clip at `start`.
+as the clip at `start`. `KomfyClipFrame` hands that image over, whole, to be
+edited (the app's **Get the source’s image** button).
 
 It needs the Layout to Render install above, and the
 `person_yolov8m-seg.pt` detector (with the `ultralytics` package) in
@@ -148,6 +149,10 @@ render at 512 × 768, 121 frames, 981 s at 576 × 1024, 145 frames.
 | `frame_rate` | The clip is resampled to it (24) |
 | `detector` | Person segmentation model of `models/ultralytics/segm` |
 | `transcribe` | Add the words said in the clip to the prompt (default on) |
+
+`KomfyClipFrame` ("Frame of a clip · Komfy"): the image at `start` (seconds,
+the clip read at `frame_rate`), the one `KomfyGenjutsuSource` starts from, uncropped,
+brought down to 1 MP when larger.
 
 `KomfyGenjutsuMLX` ("Genjutsu: replace a person (LTX 2.5, MLX) · Komfy").
 

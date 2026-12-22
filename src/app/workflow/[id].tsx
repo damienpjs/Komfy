@@ -65,6 +65,7 @@ import {
   accessoryId,
   KEYBOARD_ACCESSORY_ID,
 } from '../../utils/formAccessory';
+import { saveImageToPhotos } from '../../utils/saveToPhotos';
 import { useAvailability, useNodeInfo } from '../../hooks/useAvailability';
 import { memoryWarnings } from '../../workflows/preflight';
 import type { SourceSeeds } from '../../workflows/match';
@@ -73,6 +74,7 @@ import { initialOutpaintValue } from '../../workflows/outpaint';
 import { emptyKeyframes, ownedKeys } from '../../workflows/keyframes';
 import { legacyLoras, parseLoraList } from '../../workflows/nodeLoras';
 import { engineOf, entryOf } from '../../workflows/catalog';
+import { clipFrameGraph, waitForClipFrame } from '../../workflows/clipFrame';
 import { getWorkflow } from '../../workflows/index';
 import {
   DEFAULT_OUTPUT_DIR,
@@ -96,6 +98,7 @@ import {
 import type {
   DimensionsValue,
   FieldValues,
+  ImageField,
   LoraSelection,
   ModelSourceValue,
   OutpaintValue,
@@ -296,6 +299,7 @@ export default function WorkflowLaunchScreen() {
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [extracting, setExtracting] = useState(false);
   const [dirPickerOpen, setDirPickerOpen] = useState(false);
   const [savingPreset, setSavingPreset] = useState(false);
   const [countSheetOpen, setCountSheetOpen] = useState(false);
@@ -543,6 +547,43 @@ export default function WorkflowLaunchScreen() {
     }
   };
 
+  // Image field made from a frame of the form's own clip: that frame, saved
+  // to Photos (and on the server), ready to be edited.
+  const extractFrame = async ({ video, start }: NonNullable<ImageField['sourceFrame']>) => {
+    const all = validate(manifest, values, nodeInfo);
+    const wrong = [video, start].filter((key) => all[key]);
+    if (wrong.length > 0) {
+      setErrors((e) => ({ ...e, ...Object.fromEntries(wrong.map((key) => [key, all[key]])) }));
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setTimeout(() => scrollToField(wrong[0]), 80);
+      return;
+    }
+    setExtracting(true);
+    try {
+      const graph = clipFrameGraph(String(values[video]), parseNumber(values[start]), outputDir);
+      const client = createClient(serverUrl);
+      const { prompt_id } = await client.postPrompt(graph, clientId);
+      const image = await waitForClipFrame(client, prompt_id);
+      if (!image) {
+        showToast(t('launch.frameWaiting'), 'success', {
+          label: t('launch.view'),
+          onPress: () => router.navigate('/library' as Href),
+        });
+        return;
+      }
+      await saveImageToPhotos(
+        client.viewUrl(image.filename, image.subfolder, image.type),
+        image.filename,
+      );
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showToast(t('launch.frameSaved'), 'success');
+    } catch (e) {
+      Alert.alert(t('gallery.saveFailed'), comfyErrorMessage(e));
+    } finally {
+      setExtracting(false);
+    }
+  };
+
   const scrollToField = (key: string) => {
     const y = fieldY.current[key] ?? fieldY.current[timelineOwner.get(key) ?? ''];
     if (y != null) scrollRef.current?.scrollTo({ y: Math.max(0, y - 12), animated: true });
@@ -745,6 +786,24 @@ export default function WorkflowLaunchScreen() {
                 onChange={(name) => setValue(field.key, name)}
                 serverPick={field.serverPick}
               />
+            )}
+
+            {field.kind === 'image' && field.sourceFrame && (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.frameBtn,
+                  pressed && { backgroundColor: colors.surfacePressed },
+                  extracting && { opacity: 0.5 },
+                ]}
+                onPress={() => field.sourceFrame && extractFrame(field.sourceFrame)}
+                disabled={extracting}
+                accessibilityRole="button"
+              >
+                <Ionicons name="film-outline" size={18} color={colors.accent} />
+                <Text style={styles.frameBtnText}>
+                  {t(extracting ? 'launch.extractingFrame' : 'launch.extractFrame')}
+                </Text>
+              </Pressable>
             )}
 
             {field.kind === 'audio' && (
@@ -1270,6 +1329,22 @@ const useStyles = makeStyles((colors) => ({
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  frameBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    minHeight: MIN_TOUCH_TARGET,
+    borderRadius: radii.md,
+    borderColor: colors.border,
+    borderWidth: 1,
+    backgroundColor: colors.surface,
+  },
+  frameBtnText: {
+    color: colors.accent,
+    fontFamily: typography.uiSemiBold,
+    fontSize: typography.sizes.sm,
   },
   segmentRow: {
     flexDirection: 'row',

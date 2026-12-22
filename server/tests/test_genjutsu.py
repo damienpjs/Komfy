@@ -240,3 +240,23 @@ def test_a_missing_detector_is_reported_to_the_app():
     choices = ltx.KomfyGenjutsuSource.INPUT_TYPES()["required"]["detector"][0]
     assert choices == [ltx.NO_DETECTOR]
     assert sys.modules.get("ultralytics") is None
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg")
+def test_the_extracted_frame_is_the_one_the_render_starts_from(monkeypatch, tmp_path):
+    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(from_numpy=lambda a: a))
+    monkeypatch.setattr(ltx, "_video_source", lambda video, folder: video)
+    env = ltx._child_env()
+    # 30 fps, one shade per frame: a wrong seek or resampling shows.
+    frames = np.stack([np.full((64, 128, 3), 20 + 6 * n, np.uint8) for n in range(30)])
+    path = str(tmp_path / "clip.mp4")
+    ltx._write_frames(iter(frames), path, env, 30, crf=4)
+    for start in (0, 0.3, 0.5):
+        frame, = ltx.KomfyClipFrame().extract(path, start, 24)
+        used = ltx._read_frames(path, env, 128, 64, 24, start, 1)
+        assert frame.shape == (1, 64, 128, 3)
+        assert np.abs(frame * 255 - used).max() <= 1
+    monkeypatch.setattr(ltx, "FRAME_PIXELS", 2048)
+    assert ltx.KomfyClipFrame().extract(path, 0, 24)[0].shape == (1, 32, 64, 3)
+    with pytest.raises(ValueError, match="no image at 9 s"):
+        ltx.KomfyClipFrame().extract(path, 9, 24)

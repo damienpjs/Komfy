@@ -235,6 +235,7 @@ export const genjutsu: WorkflowManifest = {
       showWhen: { key: 'firstFrame', equals: 1 },
       required: true,
       serverPick: true,
+      sourceFrame: { video: 'video', start: 'start' },
     },
     // Ahead of the photo: without one it drops node 15, and the photo field
     // then skips its missing target (same as krea2-edit).

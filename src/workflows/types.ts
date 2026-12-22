@@ -413,6 +413,12 @@ export interface ImageField extends FieldBase {
    * reference.
    */
   serverPick?: boolean;
+  /**
+   * This image is a retouched frame of a clip of the form: a button under the
+   * field saves that frame to Photos. Keys of the video field and of the
+   * number field holding the start, in seconds.
+   */
+  sourceFrame?: { video: string; start: string };
 }
 
 /**
