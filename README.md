@@ -60,7 +60,8 @@ Server side:
     [yijunwang2/krea2-anypaint](https://huggingface.co/yijunwang2/krea2-anypaint),
     placed in `models/loras/krea2/`;
   - Video (LTX 2.5, Apple Silicon only: text, image, image + voice,
-    keyframes from a first to a last image, layout, x2 video upscale): the bundled
+    keyframes from a first to a last image, layout, person replacement, x2 video
+    upscale): the bundled
     [`server/komfy-ltx-mlx`](./server/komfy-ltx-mlx) nodes plus
     [ltx-2-mlx](https://github.com/dgrauet/ltx-2-mlx) 0.18+ and an LTX 2.5
     MLX pack (`dgrauet/ltx-2.5-mlx-q8` on 64 GB), see step 5 below;
@@ -225,6 +226,11 @@ nothing below assumes a Mac.
    **Layout to Render** (experimental) takes a 3D preview video, an
    appearance reference and up to two optional guide images. It needs a
    [separate MLX build and Layout adapter](./server/komfy-ltx-mlx/README.md#layout-to-render).
+
+   **Genjutsu** (experimental) replaces a person in a video and keeps their
+   movements, on the original set, in another mood or in a new place. It needs
+   the Layout to Render install, the KREA2 Edit and Depth Anything V2 nodes, and
+   a [person detector](./server/komfy-ltx-mlx/README.md#genjutsu-replace-a-person-in-a-clip).
 
    A take with two characters, each with its own LoRA, goes through
    **Upscale a video ▸ Duo** instead: one x2 pass per character

@@ -298,6 +298,7 @@ def test_run_fails_with_the_log_tail(fake_cli, prompt_server):
 
 
 def test_registers_ltx_nodes():
-    assert set(ltx.NODE_CLASS_MAPPINGS) == {"KomfyLTX25MLX", "KomfyLTX25LayoutMLX", "KomfyLTX25UpscaleMLX"}
+    assert set(ltx.NODE_CLASS_MAPPINGS) == {
+        "KomfyLTX25MLX", "KomfyLTX25LayoutMLX", "KomfyLTX25UpscaleMLX", "KomfyGenjutsuSource", "KomfyGenjutsuMLX"}
     assert ltx._round_to(1000, 64) == 1024
     assert ltx._round_to(1, 64) == 64

@@ -209,7 +209,7 @@ As grouped on the Create screen's engine cards (`src/workflows/catalog.ts`, `ENG
 | --------- | -------------------------------------------------------------------------------------------------------- |
 | Krea 2    | Image: `krea2-text2img`, `krea2-img2img`, `krea2-edit`, `krea2-depth` · Zones: Repaint family `krea2-anypaint-inpaint`, `krea2-draw-replace`, `inpaint-draw`, Detect `krea2-faceswap` · Frame and resolution: `krea2-outpaint`, `krea2-upscale` |
 | FIBO 2.0  | Quick edit family: `fibo2-edit`, `fibo2-zone`                                                             |
-| LTX 2.5   | Video family: `ltx25-t2v`, `ltx25-i2v`, `ltx25-a2v`, `ltx25-flf`, `ltx25-layout` (experimental) · Upscale family: `ltx25-upscale`, `ltx25-cast-upscale`, `face-composite` |
+| LTX 2.5   | Video family: `ltx25-t2v`, `ltx25-i2v`, `ltx25-a2v`, `ltx25-flf`, `ltx25-layout` (experimental) · Replace a person: `genjutsu` (experimental) · Upscale family: `ltx25-upscale`, `ltx25-cast-upscale`, `face-composite` |
 | Audio     | Voice: `voxcpm-voice` · Sound effects: `sound-effect` · Audio processing: `voice-isolate`, `audio-ambience`, `audio-normalize` |
 
 ---

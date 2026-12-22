@@ -33,6 +33,7 @@ export type WorkflowIconKey =
   | 'a2v'
   | 'flf'
   | 'layout'
+  | 'genjutsu'
   | 'voice'
   | 'isolate'
   | 'normalize'
@@ -44,7 +45,7 @@ const ICON_KEYS: WorkflowIconKey[] = [
   'graph', 't2i', 'i2i', 'edit', 'depth', 'repaint', 'context', 'drawReplace',
   'inpaint', 'detect', 'outpaint', 'upscale', 'videoUpscale', 'castUpscale',
   'faceComposite', 'video', 't2v', 'i2v',
-  'a2v', 'flf', 'layout', 'voice', 'isolate', 'normalize', 'sfx', 'audio',
+  'a2v', 'flf', 'layout', 'genjutsu', 'voice', 'isolate', 'normalize', 'sfx', 'audio',
 ];
 
 const KEYS = new Set<string>(ICON_KEYS);
@@ -321,6 +322,20 @@ export function WorkflowIcon({ name, color, knockout = 'transparent', size = 30 
           <Path d="M1 13l5.5-3 5.5 3v6l-5.5 3L1 19zM1 13l5.5 3 5.5-3M6.5 16v6" {...s} />
           {arrow}
           {videoRight}
+        </>
+      );
+      break;
+    case 'genjutsu':
+      // One silhouette steps out of another in a video frame.
+      body = (
+        <>
+          <Rect x={2} y={5} width={28} height={22} rx={3.5} {...s} />
+          <Path d="M5 7.8l3.4 2.1-3.4 2.1z" {...solid} />
+          <Circle cx={12.5} cy={14} r={3.2} {...dashed} />
+          <Path d="M7.5 27c.7-3.3 2.6-5.3 5-5.3" {...dashed} />
+          <Circle cx={19.5} cy={14} r={3.2} {...tint} />
+          <Circle cx={19.5} cy={14} r={3.2} {...s} />
+          <Path d="M14.5 27c.7-3.3 2.6-5.3 5-5.3s4.3 2 5 5.3" {...s} />
         </>
       );
       break;

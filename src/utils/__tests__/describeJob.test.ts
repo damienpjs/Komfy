@@ -46,6 +46,7 @@ describe('Komfy graphs', () => {
     expect(s.video).toMatchObject({ voice: false, keyframes: 0 });
     expect(describeJob(patched('ltx25-a2v')).plan).toBe('voice');
     expect(describeJob(patched('ltx25-layout'))).toMatchObject({ plan: 'layout', positive: 'prompt from the test', seed: SEED });
+    expect(describeJob(patched('genjutsu'))).toMatchObject({ plan: 'genjutsu', positive: 'prompt from the test', seed: SEED });
     expect(describeJob(patched('ltx25-upscale')).plan).toBe('upscale');
   });
 });

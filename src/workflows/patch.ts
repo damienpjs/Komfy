@@ -880,7 +880,7 @@ export function patchGraph(
         // Drawn once: every pass of a multi-character run shares it.
         const seed = value === 'random' || value == null ? randomSeed() : Number(value);
         for (const target of [field.target, ...(field.extraTargets ?? [])]) {
-          applyPatch(graph, target, seed);
+          if (graph[target.nodeId]) applyPatch(graph, target, seed);
         }
         break;
       }

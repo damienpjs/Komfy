@@ -2,7 +2,7 @@
 
 ComfyUI custom nodes that run **LTX 2.5 through MLX** on Apple Silicon, so the
 Komfy video workflows (text → video, image → video, image + voice → talking
-video, first/last frame, layout, x2 video upscale) go through ComfyUI like every
+video, first/last frame, layout, person replacement, x2 video upscale) go through ComfyUI like every
 other workflow: queue, progress, history, gallery and remix keep working.
 
 Why not run LTX 2.5 inside ComfyUI directly? On a Mac, PyTorch MPS is about
@@ -59,6 +59,47 @@ The node uses the Q8 pack by default, low RAM mode and unfused LoRA
 weights, with layout conditioning at 1.0 on both stages. The output
 includes generated audio and the recipe for remix. Run one render at a time.
 
+## Genjutsu: replace a person in a clip
+
+Named after the
+[workflow it is modelled on](https://github.com/sirioberati/Genjustsu-Open-Source-Workflow),
+with LTX 2.5 in place of a paid video API. `KomfyGenjutsuSource` cuts and
+sizes the clip and follows the person; the app's graph then replaces them on
+the first frame (KREA2 Edit) and reads the clip's depth (Depth Anything V2);
+`KomfyGenjutsuMLX` films the edited still with that depth as the layout.
+
+It needs the Layout to Render install above, and the
+`person_yolov8m-seg.pt` detector (with the `ultralytics` package) in
+`models/ultralytics/segm/`.
+
+`background` decides what surrounds the person:
+
+- `restyle` (default): the render as is. The depth holds the volumes of the
+  place, the edited still sets its light, weather or hour.
+- `source`: the source's own pixels. The render is kept inside both
+  silhouettes, the old one and the new one, so nothing has to be erased, and
+  its tones are matched to the source around them. With one person chosen out
+  of several, the others keep their source pixels. Shadows on the ground stay
+  those of the source, and a slight edge can show.
+- `new`: the depth keeps only the people, so the still may show any place.
+  LTX has to guess the camera's movement.
+
+With `source_audio`, the soundtrack is also given to LTX, frozen in both stages
+(`layout_voice.py`, the way `a2v --distilled` does it): the lips keep the
+source's timing. Words in the prompt alone get the right words at the wrong
+pace. With loud music, start from the isolated voice.
+
+Two people to replace: one KREA2 pass each, the second on the result of the
+first. Two character LoRAs in one pass blend the faces.
+
+With `transcribe`, the words said in the clip are added to the prompt, unless it
+already quotes some. This runs the faster-whisper
+of [`komfy-voxcpm`](../komfy-voxcpm) (`KOMFY_VOXCPM_DIR`), on the CPU.
+
+Limits: one continuous shot, everyone to replace visible on the first frame,
+10 s at most. Blinks are not always followed. Measured on a 64 GB M3 Max: 469 s for the
+render at 512 × 768, 121 frames, 981 s at 576 × 1024, 145 frames.
+
 ## Nodes
 
 `KomfyLTX25MLX` ("LTX 2.5 (MLX) · Komfy", category `Komfy/LTX MLX`).
@@ -95,7 +136,28 @@ includes generated audio and the recipe for remix. Run one render at a time.
 | `upscaler_lora` / `upscaler_strength` | The Pixel-Spatial-Upscaler x2 IC-LoRA (found by name when left out) and its strength (1.0) |
 | `low_ram` | Memory lever |
 
-Besides the saved `.mp4`, the node returns the upscaled clip as `VIDEO`: a
+`KomfyGenjutsuSource` ("Genjutsu source · Komfy").
+
+| Input | Notes |
+|---|---|
+| `person` | `everyone`, or a rank counted from the left on the first frame used |
+| `start` / `duration` | Seconds, snapped down to 8k+1 frames |
+| `megapixels` | Pixel budget; the source sets the ratio, sides rounded to multiples of 64 |
+| `frame_rate` | The clip is resampled to it (24) |
+| `detector` | Person segmentation model of `models/ultralytics/segm` |
+| `transcribe` | Add the words said in the clip to the prompt (default on) |
+
+`KomfyGenjutsuMLX` ("Genjutsu: replace a person (LTX 2.5, MLX) · Komfy").
+
+| Input | Notes |
+|---|---|
+| `shot` / `depth` / `reference` | The source node's shot, its depth maps, the edited first frame |
+| `prompt` | Describes the result; the spoken words in quotes help the lips |
+| `background` | `source`, `new` or `restyle` (see above) |
+| `source_audio` | Keep the source's soundtrack, the lips following it; a silent source gets LTX's own sound |
+| `lora_name` / `lora_strength` / `extra_loras` | Character LoRAs for LTX 2.5, on top of the layout adapter |
+
+Besides the saved `.mp4`, the upscale node returns the upscaled clip as `VIDEO`: a
 take with several characters is upscaled once per character LoRA, and the
 passes go to `KomfyFaceComposite` ([`komfy-faces`](../komfy-faces)), which
 keeps each character's face from its own pass.
