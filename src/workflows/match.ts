@@ -784,7 +784,22 @@ function matchVariant(
           isModelLoader(field.modelSource.nodeId, modelSourceField)
             ? state.checkpoint
             : state.map.get(field.modelSource.nodeId);
-        const absorbed = (source && state.loras.get(source)) || [];
+        // Two chains on one source (genjutsu, a pass per character) are only
+        // told apart from the node each of them feeds.
+        const shared = manifest.fields.some(
+          (f) =>
+            f.kind === 'loras' &&
+            f !== field &&
+            !isNodeLoras(f) &&
+            f.modelSource.nodeId === field.modelSource.nodeId,
+        );
+        const [target] = field.modelTargets;
+        const fed = extracted[state.map.get(target.nodeId) ?? '']?.inputs[target.input];
+        const absorbed = shared
+          ? isConn(fed)
+            ? resolveThroughLoras(extracted, fed, state).loras
+            : []
+          : (source && state.loras.get(source)) || [];
         // The field's fixed LoRAs open the chain at launch (cf. patch.ts) and
         // are not part of the selection: drop them back off, but only when the
         // chain really starts with them (an image rendered before they existed

@@ -2,7 +2,7 @@
 
 import { getWorkflow, workflows } from '..';
 import { matchGraph } from '../match';
-import { patchGraph } from '../patch';
+import { patchGraph, validate } from '../patch';
 import { renumber } from '../../../test/graph';
 import { filledValues, SEED } from '../../../test/values';
 import type { PromptGraph } from '../../api/types';
@@ -138,5 +138,89 @@ describe('outpaint', () => {
   it('hands working paddings over when the render stayed at working size', () => {
     const got = matched(remix(m, { ...values, output: 1 })).values[field.key] as OutpaintValue;
     expect(got.pendingScale).toBeTruthy();
+  });
+});
+
+describe('two characters', () => {
+  const m = getWorkflow('genjutsu')!;
+  const lora = (name: string) => [{ name: `krea2/${name}.safetensors`, strength: 1.4 }];
+  const values: FieldValues = {
+    ...filledValues(m),
+    imageLoras: lora('left'),
+    second: 1,
+    instruction2: 'the right one',
+    imageLoras2: lora('right'),
+  };
+
+  it('gives each character their own pass, the second on the result of the first', () => {
+    const graph = patchGraph(m, values);
+    const chain = (id: string): string[] => {
+      const node = graph[id];
+      const next = node.inputs.model;
+      return [
+        ...(Array.isArray(next) ? chain(String(next[0])) : []),
+        ...(node.class_type === 'LoraLoaderModelOnly' ? [String(node.inputs.lora_name)] : []),
+      ];
+    };
+    expect(chain('12').slice(1)).toEqual(['krea2/left.safetensors']);
+    expect(chain('44').slice(1)).toEqual(['krea2/right.safetensors']);
+    expect(chain('12')[0]).toBe(chain('44')[0]);
+    expect(graph['41'].inputs.source_image).toEqual(['13', 0]);
+    expect(graph['33'].inputs.reference).toEqual(['45', 0]);
+    expect(graph['24'].inputs.images).toEqual(['45', 0]);
+    expect(graph['44'].inputs.seed).toBe(graph['12'].inputs.seed);
+    expect(graph['41'].inputs).not.toHaveProperty('image_b');
+  });
+
+  it('remixes each character with their own LoRAs', () => {
+    for (const character of [0, 1]) {
+      const out = matched(remix(m, { ...values, character }));
+      expect(out.values).toMatchObject({
+        character,
+        second: 1,
+        instruction: values.instruction,
+        instruction2: 'the right one',
+        imageLoras: values.imageLoras,
+        imageLoras2: values.imageLoras2,
+      });
+    }
+  });
+
+  it('asks for the second instruction only when there is a second character', () => {
+    expect(validate(m, { ...values, instruction2: '' })).toHaveProperty('instruction2');
+    expect(validate(m, { ...values, second: 0, instruction2: '' })).toEqual({});
+  });
+});
+
+describe('genjutsu from a first frame made elsewhere', () => {
+  const m = getWorkflow('genjutsu')!;
+  const values: FieldValues = { ...filledValues(m), firstFrame: 1, ownFrame: 'mine.png' };
+
+  it('films that image at the size of the clip, and loads no image model', () => {
+    // The other settings of the form stay set behind the switch.
+    for (const second of [0, 1]) {
+      const graph = patchGraph(m, { ...values, character: 1, second });
+      expect(Object.values(graph).map((n) => n.class_type).sort()).toEqual([
+        'DepthAnythingV2Preprocessor', 'ImageScale', 'KomfyGenjutsuMLX',
+        'KomfyGenjutsuSource', 'LoadImage', 'LoadVideo',
+      ]);
+      expect(graph['33'].inputs.reference).toEqual(['51', 0]);
+      expect(graph['51'].inputs).toMatchObject({ image: ['50', 0], width: ['31', 3], height: ['31', 4] });
+      expect(graph['50'].inputs.image).toBe('mine.png');
+      expect(graph['33'].inputs.seed).toBe(SEED);
+    }
+  });
+
+  it('remixes with that image', () => {
+    const out = matched(remix(m, values, workflows));
+    expect(out.manifestId).toBe('genjutsu');
+    expect(out.values).toMatchObject({ firstFrame: 1, ownFrame: 'mine.png', prompt: values.prompt });
+  });
+
+  it('asks for the image, not for a replacement instruction', () => {
+    const bare = { ...values, instruction: '', instruction2: '', second: 1 };
+    expect(validate(m, bare)).toEqual({});
+    expect(validate(m, { ...bare, ownFrame: '' })).toHaveProperty('ownFrame');
+    expect(validate(m, { ...bare, firstFrame: 0, second: 0 })).toHaveProperty('instruction');
   });
 });

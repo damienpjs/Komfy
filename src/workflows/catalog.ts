@@ -157,6 +157,7 @@ export const ENGINES: EngineCard[] = [
               { manifestId: 'ltx25-layout', mode: 'catalog.modes.layout', icon: 'layout' },
             ],
           },
+          single('genjutsu', 'genjutsu', 'genjutsu', 'KREA 2 / LTX 2.5'),
           {
             key: 'videoUpscale',
             name: 'catalog.entries.videoUpscale.name',

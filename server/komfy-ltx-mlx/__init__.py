@@ -27,8 +27,10 @@ a2v_lora.py), with an optional `last_image` end anchor as well. LoRAs:
 Pixel-Spatial-Upscaler IC-LoRA and an optional identity LoRA), the source's
 audio muxed back, and returns the clip as VIDEO (one upscale per character
 LoRA, then komfy-faces' KomfyFaceComposite). `KomfyLTX25LayoutMLX` guides
-both stages with a layout clip and an appearance reference. All embed the
-API graph in the mp4's `prompt` tag.
+both stages with a layout clip and an appearance reference. `KomfyGenjutsuSource`
+and `KomfyGenjutsuMLX` replace a person in a clip with the same adapter, the
+clip's own depth being the layout (people.py finds and follows the person). All
+embed the API graph in the mp4's `prompt` tag.
 
 Character references (optional `ref_1`..`ref_3`): the photos are laid out on
 a reference sheet (reference_sheet.py), looped into a static video at the
@@ -67,13 +69,14 @@ import threading
 import wave
 
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image, ImageFilter, ImageOps
 
 import comfy.model_management as mm
 import comfy.utils
 import folder_paths
 
 from . import keyframes as kf
+from . import people
 from .reference_sheet import build_sheet, tensor_to_uint8
 
 HOME = os.path.expanduser("~")
@@ -99,6 +102,8 @@ PHASE_RE = re.compile(r"^\[([^\]]+)\] \.\.\.\s*$")
 PHASE_EVENT = "komfy.phase"
 # Voice to video: the a2v wrapper that fuses a LoRA (a2v has no --lora flag).
 A2V_LORA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "a2v_lora.py")
+# Genjutsu: the ic-lora wrapper that freezes the source's soundtrack.
+LAYOUT_VOICE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "layout_voice.py")
 VOICE_MAX_SECONDS = 20.0
 # Appended to the prompt when a voice drives the clip. Measured: without a
 # speaking description (and with "a mocking half smile") the mouth stayed
@@ -904,6 +909,33 @@ def _video_source(video, folder):
     return path
 
 
+def _layout_command(pack):
+    """The Layout CLI call both layout workflows start from, on both stages."""
+    name = _default_lora(folder_paths.get_filename_list("loras"), LAYOUT_LORA)
+    adapter = folder_paths.get_full_path("loras", name) if name != NO_LORA else None
+    if not adapter:
+        raise RuntimeError(f"Layout to Render requires {LAYOUT_LORA} under models/loras")
+    # 0.18 uses -1 for the last frame. Keep the newer CLI separate.
+    binary = os.environ.get("KOMFY_LTX_LAYOUT_BIN", LAYOUT_BIN)
+    if not os.access(binary, os.X_OK):
+        raise RuntimeError(f"Layout CLI missing at {binary}. Set KOMFY_LTX_LAYOUT_BIN (see node README)")
+    return [binary, "ic-lora", "--model", pack, "--low-ram", "--stage-2-ic-lora", "--lora", adapter, "1.0"]
+
+
+def _driven_by(command, track, seconds, folder, env):
+    """The Layout call with a soundtrack frozen in both stages: the lips keep
+    the source's timing. The engine wants a track that covers the clip."""
+    python = os.path.join(os.path.dirname(command[0]), "python")
+    if not os.access(python, os.X_OK):
+        raise RuntimeError(f"No python next to {command[0]}: needed to follow the source's sound")
+    padded = os.path.join(folder, "driving.wav")
+    res = subprocess.run([_ffmpeg(env), "-y", "-v", "error", "-i", track, "-af", "apad",
+                          "-t", f"{seconds + 1:.3f}", padded], capture_output=True, text=True, env=env)
+    if res.returncode != 0:
+        raise RuntimeError("ffmpeg could not prepare the source's sound:\n" + res.stderr[-800:])
+    return [python, LAYOUT_VOICE, padded, "--", *command[1:]]
+
+
 class KomfyLTX25LayoutMLX:
     """Keep the layout's camera and timing through both denoising stages."""
 
@@ -959,14 +991,7 @@ class KomfyLTX25LayoutMLX:
             previous = frame
 
         pack = _resolve_pack(model_pack)
-        name = _default_lora(folder_paths.get_filename_list("loras"), LAYOUT_LORA)
-        adapter = folder_paths.get_full_path("loras", name) if name != NO_LORA else None
-        if not adapter:
-            raise RuntimeError(f"Layout to Render requires {LAYOUT_LORA} under models/loras")
-        # 0.18 uses -1 for the last frame. Keep the newer CLI separate.
-        binary = os.environ.get("KOMFY_LTX_LAYOUT_BIN", LAYOUT_BIN)
-        if not os.access(binary, os.X_OK):
-            raise RuntimeError(f"Layout CLI missing at {binary}. Set KOMFY_LTX_LAYOUT_BIN (see node README)")
+        command = _layout_command(pack)
 
         _send_phase("prepare")
         env = _child_env()
@@ -974,9 +999,8 @@ class KomfyLTX25LayoutMLX:
         out_path, stem, subfolder, _ = _output_path(filename_prefix, w, h)
         with tempfile.TemporaryDirectory(prefix="komfy-layout-", dir=folder_paths.get_temp_directory()) as folder:
             raw = os.path.join(folder, "render.mp4")
-            cmd = [
-                binary, "ic-lora", "--model", pack, "--low-ram", "--stage-2-ic-lora",
-                "--lora", adapter, "1.0", "--video-conditioning", _video_source(video, folder), "1.0",
+            cmd = command + [
+                "--video-conditioning", _video_source(video, folder), "1.0",
                 "--image", _save_png(reference[0], folder, "reference.png"), "-1", "1.0", "guide",
                 "--prompt", prompt, "-W", str(w), "-H", str(h), "--frames", str(frames),
                 "--frame-rate", str(int(fps)), "--seed", str(seed), "--output", raw,
@@ -995,6 +1019,328 @@ class KomfyLTX25LayoutMLX:
             _finalize(raw, out_path, komfy_graph, env)
             results = [{"filename": stem + ".mp4", "subfolder": subfolder, "type": "output"}]
             return {"ui": {"images": results, "animated": (True,)}}
+
+
+# --------------------------------------------------------------------------
+# Genjutsu: replace a person in a clip
+# --------------------------------------------------------------------------
+
+NO_DETECTOR = "(no person detector found)"
+TRANSCRIBE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "transcribe.py")
+# Words already quoted in the prompt win over the transcript.
+QUOTED_RE = re.compile(r'"[^"]{2,}"|“[^”]{2,}”|«[^»]{2,}»')
+SET_SOURCE = "source"
+SET_RESTYLE = "restyle"
+SET_NEW = "new"
+
+
+def _ffmpeg(env):
+    ffmpeg = shutil.which("ffmpeg", path=env["PATH"])
+    if not ffmpeg:
+        raise RuntimeError("ffmpeg not found: needed to read and write the clip")
+    return ffmpeg
+
+
+def _render_size(width, height, megapixels):
+    """Render size closest to the source's ratio at that pixel budget. Every
+    side is a multiple of 64: stage 1 runs at half resolution."""
+    ratio = width / height
+    w = _round_to(math.sqrt(megapixels * 1e6 * ratio), 64)
+    return w, _round_to(w / ratio, 64)
+
+
+def _read_frames(path, env, w, h, fps=None, start=0.0, count=None):
+    """uint8 `[N, H, W, 3]` RGB frames, scaled to cover w x h and cropped.
+    ffmpeg applies a phone clip's rotation, unlike the container's own size."""
+    filters = ([f"fps={fps}"] if fps else []) + [
+        f"scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos", f"crop={w}:{h}"]
+    cmd = [_ffmpeg(env), "-v", "error", "-ss", f"{start:g}", "-i", path, "-map", "0:v:0",
+           "-vf", ",".join(filters)]
+    if count:
+        cmd += ["-frames:v", str(count)]
+    res = subprocess.run(cmd + ["-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, env=env)
+    if res.returncode != 0:
+        raise RuntimeError("Could not read the clip:\n" + res.stderr.decode("utf-8", "replace")[-800:])
+    n = len(res.stdout) // (w * h * 3)
+    return np.frombuffer(res.stdout, np.uint8, n * w * h * 3).reshape(n, h, w, 3)
+
+
+def _write_frames(frames, path, env, fps, crf):
+    """H.264 clip of RGB frames, tagged BT.709 so that no player guesses."""
+    first = next(frames)
+    h, w = first.shape[:2]
+    with tempfile.TemporaryFile() as errors:
+        proc = subprocess.Popen(
+            [_ffmpeg(env), "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}",
+             "-r", str(fps), "-i", "-", "-vf", "scale=out_color_matrix=bt709:out_range=tv",
+             "-c:v", "libx264", "-crf", str(crf), "-pix_fmt", "yuv420p", "-colorspace", "bt709",
+             "-color_primaries", "bt709", "-color_trc", "bt709", path],
+            stdin=subprocess.PIPE, stderr=errors, env=env)
+        try:
+            proc.stdin.write(first.tobytes())
+            for frame in frames:
+                proc.stdin.write(frame.tobytes())
+            proc.stdin.close()
+        except BrokenPipeError:
+            pass
+        except BaseException:
+            proc.kill()
+            proc.wait()
+            raise
+        if proc.wait() != 0:
+            errors.seek(0)
+            raise RuntimeError("Could not write the clip:\n" + errors.read().decode("utf-8", "replace")[-800:])
+
+
+def _extract_audio(path, start, seconds, folder, env):
+    """The soundtrack under the frames used, or None for a silent clip."""
+    out = os.path.join(folder, "source.wav")
+    res = subprocess.run(
+        [_ffmpeg(env), "-y", "-v", "error", "-ss", f"{start:g}", "-i", path, "-t", f"{seconds:.3f}",
+         "-map", "0:a:0", "-ar", "48000", out], capture_output=True, env=env)
+    if res.returncode != 0 or not os.path.isfile(out) or os.path.getsize(out) < 1000:
+        return None
+    return out
+
+
+def _whisper():
+    """(python, model folder) of the Whisper the voice nodes use, checked."""
+    root = os.environ.get("KOMFY_VOXCPM_DIR", os.path.join(HOME, "Documents", "voxcpm"))
+    python, model = os.path.join(root, ".venv", "bin", "python"), os.path.join(root, "asr")
+    if not os.access(python, os.X_OK) or not os.path.isfile(os.path.join(model, "model.bin")):
+        raise RuntimeError(f"Transcription needs Whisper in {root} (see the komfy-voxcpm README). "
+                           "Turn it off to go on")
+    return python, model
+
+
+def _transcribe(audio, folder, env):
+    """The words of a WAV file, empty when nobody speaks."""
+    python, model = _whisper()
+    res = subprocess.run([python, TRANSCRIBE, model, audio], capture_output=True, text=True, env=env, cwd=folder)
+    if res.returncode != 0:
+        raise RuntimeError("Transcription failed:\n" + res.stderr[-800:])
+    heard = json.loads(res.stdout.strip().splitlines()[-1])
+    print(f"[komfy-ltx-mlx] transcript ({heard['language']}): {heard['text']}")
+    return heard["text"]
+
+
+def _with_speech(prompt, speech):
+    """The prompt with the words of the source, so that the lips follow them."""
+    if not speech or QUOTED_RE.search(prompt):
+        return prompt
+    words = speech.replace('"', "'")
+    return f'{prompt.rstrip()} The words spoken, with clear lip movements: "{words}"'
+
+
+def _detectors():
+    folder = os.path.join(folder_paths.models_dir, "ultralytics", "segm")
+    names = sorted(os.listdir(folder)) if os.path.isdir(folder) else []
+    return [n for n in names if "person" in n.lower() and n.endswith(".pt")]
+
+
+def _people_masks(detector, frames):
+    """Masks of the people of every frame, with progress and interruption."""
+    bar = comfy.utils.ProgressBar(len(frames))
+    found = []
+    for frame in frames:
+        if mm.processing_interrupted():
+            raise mm.InterruptProcessingException()
+        found.append(detector(frame))
+        bar.update_absolute(len(found), len(frames))
+    return found
+
+
+def _detector(name):
+    path = os.path.join(folder_paths.models_dir, "ultralytics", "segm", name)
+    if name not in _detectors():
+        raise RuntimeError(f"Person detector missing: {path}")
+    return people.Detector(path)
+
+
+class KomfyGenjutsuSource:
+    """Cuts and sizes the clip for LTX, and follows the person to replace."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "video": ("VIDEO",),
+            "person": ([people.EVERYONE, "1", "2", "3"], {
+                "tooltip": "Counted from the left on the first frame used"}),
+            "start": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 3600.0, "step": 0.1}),
+            "duration": ("FLOAT", {"default": 5.0, "min": 0.5, "max": 10.0, "step": 0.1}),
+            "megapixels": ("FLOAT", {"default": 0.4, "min": 0.2, "max": 1.0, "step": 0.05}),
+            "frame_rate": ("INT", {"default": 24, "min": 8, "max": 30}),
+            "detector": (_detectors() or [NO_DETECTOR],),
+            "transcribe": ("BOOLEAN", {
+                "default": True, "tooltip": "Whisper reads the words said in the clip into the video prompt"}),
+        }}
+
+    RETURN_TYPES = ("GENJUTSU_SHOT", "IMAGE", "IMAGE", "INT", "INT")
+    RETURN_NAMES = ("shot", "frames", "first_frame", "width", "height")
+    FUNCTION = "prepare"
+    CATEGORY = "Komfy/LTX MLX"
+
+    def prepare(self, video, person, start, duration, megapixels, frame_rate, detector, transcribe):
+        _send_phase("prepare")
+        if transcribe:
+            _whisper()
+        import torch
+
+        env = _child_env()
+        with tempfile.TemporaryDirectory(prefix="komfy-genjutsu-", dir=folder_paths.get_temp_directory()) as folder:
+            path = _video_source(video, folder)
+            png = os.path.join(folder, "size.png")
+            if not _extract_frame(path, 0, png, env):
+                raise RuntimeError("Could not read the clip's first frame")
+            with Image.open(png) as img:
+                w, h = _render_size(*img.size, megapixels)
+            frames = _read_frames(path, env, w, h, frame_rate, start, _frames_for(duration, frame_rate))
+            if len(frames) < 9:
+                raise ValueError(f"The clip has {len(frames)} frames after {start:g} s: at least 9 are needed")
+            frames = frames[:8 * ((len(frames) - 1) // 8) + 1]
+            track = _extract_audio(path, start, len(frames) / frame_rate, folder, env)
+            speech = _transcribe(track, folder, env) if transcribe and track else ""
+            audio = None
+            if track:
+                with open(track, "rb") as f:
+                    audio = f.read()
+
+        found = _people_masks(_detector(detector), frames)
+        if not found[0]:
+            raise ValueError("Nobody large enough on the first frame: start the clip later")
+        everyone = people.follow(found, people.EVERYONE, (h, w))
+        chosen = people.follow(found, person, (h, w))
+        shot = {"frames": frames, "person": chosen, "others": everyone & ~chosen, "alone": person,
+                "fps": frame_rate, "audio": audio, "speech": speech, "detector": detector}
+        images = torch.from_numpy(frames.astype(np.float32) / 255.0)
+        return (shot, images, images[:1], w, h)
+
+
+class KomfyGenjutsuMLX:
+    """Films the reference still with the movements of the source clip.
+
+    The clip's depth drives Layout to Render on both stages, the still being
+    the clip's first frame with its person already replaced. The set is then
+    the source's own pixels (`source`), what the render drew over the full
+    depth (`restyle`), or a place the depth says nothing about (`new`: only
+    the people are left in it).
+    """
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        packs = list(_discover_packs()) or [NO_PACK]
+        loras = [NO_LORA] + folder_paths.get_filename_list("loras")
+        return {
+            "required": {
+                "model_pack": (packs,),
+                "shot": ("GENJUTSU_SHOT",),
+                "depth": ("IMAGE",),
+                "reference": ("IMAGE",),
+                "prompt": ("STRING", {"multiline": True, "default": ""}),
+                "background": ([SET_RESTYLE, SET_SOURCE, SET_NEW],),
+                "source_audio": ("BOOLEAN", {
+                    "default": True, "tooltip": "Keep the source's sound, the lips following it"}),
+                "lora_name": (loras, {"tooltip": "Character LoRA (LTX 2.5)"}),
+                "lora_strength": ("FLOAT", {"default": 1.0, "min": -2.0, "max": 2.0, "step": 0.05}),
+                "seed": ("INT", {"default": 0, "min": 0, "max": 2**31 - 1, "control_after_generate": True}),
+                "filename_prefix": ("STRING", {"default": "komfy/genjutsu"}),
+            },
+            "optional": {"extra_loras": ("STRING", {"default": ""})},
+            "hidden": {"komfy_graph": "PROMPT"},
+        }
+
+    RETURN_TYPES = ()
+    FUNCTION = "render"
+    OUTPUT_NODE = True
+    CATEGORY = "Komfy/LTX MLX"
+
+    def render(self, model_pack, shot, depth, reference, prompt, background, source_audio,
+               lora_name, lora_strength, seed, filename_prefix, extra_loras="", komfy_graph=None):
+        if not prompt.strip():
+            raise ValueError("The prompt is empty")
+        prompt = _with_speech(prompt, shot["speech"])
+        frames, fps = shot["frames"], shot["fps"]
+        count, h, w = frames.shape[:3]
+        if len(depth) != count:
+            raise ValueError(f"The depth has {len(depth)} frames, the clip {count}")
+        loras = _resolve_loras(lora_name, lora_strength, extra_loras)
+        command = _layout_command(_resolve_pack(model_pack))
+
+        _send_phase("prepare")
+        env = _child_env()
+        env["LTX2_LORA_MODE"] = "unfused"
+        out_path, stem, subfolder, full_folder = _output_path(filename_prefix, w, h)
+        with tempfile.TemporaryDirectory(prefix="komfy-genjutsu-", dir=folder_paths.get_temp_directory()) as folder:
+            layout = os.path.join(folder, "depth.mp4")
+            subjects = shot["person"] | shot["others"] if background == SET_NEW else None
+            _write_frames(_depth_frames(depth, w, h, subjects), layout, env, fps, crf=10)
+            raw = os.path.join(folder, "render.mp4")
+            track = None
+            if source_audio and shot["audio"]:
+                track = os.path.join(folder, "source.wav")
+                with open(track, "wb") as f:
+                    f.write(shot["audio"])
+                command = _driven_by(command, track, count / fps, folder, env)
+            cmd = command + [arg for path, strength in loras for arg in ("--lora", path, f"{strength:g}")]
+            cmd += [
+                "--video-conditioning", layout, "1.0",
+                "--image", _save_png(reference[0], folder, "reference.png"), "-1", "1.0", "guide",
+                "--prompt", prompt, "-W", str(w), "-H", str(h), "--frames", str(count),
+                "--frame-rate", str(fps), "--seed", str(seed), "--output", raw,
+            ]
+            print("[komfy-ltx-mlx] " + shlex.join(cmd))
+            mm.unload_all_models()
+            mm.soft_empty_cache()
+            _run(cmd, env, folder, stages=2)
+            if not os.path.isfile(raw):
+                raise RuntimeError(f"ltx-2-mlx exited without writing {raw}")
+
+            _send_phase("saving")
+            picture = raw
+            if background == SET_SOURCE:
+                try:
+                    picture = self._over_source(shot, raw, folder, env)
+                except mm.InterruptProcessingException:
+                    raise
+                except Exception as exc:
+                    # The render took a quarter of an hour: keep it.
+                    kept = os.path.join(full_folder, stem + "render.mp4")
+                    _finalize(raw, kept, komfy_graph, env)
+                    raise RuntimeError(f"Set not put back. Render saved as {kept}: {exc}") from exc
+            if track is None and picture != raw:
+                track = raw  # the sound LTX made
+            _finalize(picture, out_path, komfy_graph, env, audio_from=track, encode_audio=track is not None)
+        results = [{"filename": stem + ".mp4", "subfolder": subfolder, "type": "output"}]
+        return {"ui": {"images": results, "animated": (True,)}}
+
+    def _over_source(self, shot, raw, folder, env):
+        frames = shot["frames"]
+        count, h, w = frames.shape[:3]
+        render = _read_frames(raw, env, w, h)
+        if len(render) != count:
+            raise RuntimeError(f"{len(render)} frames rendered for {count}")
+        found = _people_masks(_detector(shot["detector"]), render)
+        if shot["alone"] == people.EVERYONE:
+            standing = people.follow(found, people.EVERYONE, (h, w))
+        else:
+            standing = np.stack([people.same_place(m, p) for m, p in zip(found, shot["person"])])
+        out = os.path.join(folder, "over-source.mp4")
+        _write_frames(people.restore_set(frames, render, shot["person"], shot["others"], standing),
+                      out, env, shot["fps"], crf=14)
+        return out
+
+
+def _depth_frames(depth, w, h, subjects=None):
+    """The depth maps at the render's size; `subjects` keeps only the people,
+    everything else at the far end."""
+    for n in range(len(depth)):
+        frame = tensor_to_uint8(depth[n:n + 1])
+        if frame.shape[:2] != (h, w):
+            frame = np.asarray(Image.fromarray(frame).resize((w, h), Image.BILINEAR))
+        if subjects is not None:
+            soft = Image.fromarray(subjects[n].astype(np.uint8) * 255).filter(ImageFilter.GaussianBlur(1.5))
+            frame = (frame * (np.asarray(soft, np.float32)[..., None] / 255.0)).astype(np.uint8)
+        yield frame
 
 
 class KomfyLTX25UpscaleMLX:
@@ -1181,10 +1527,14 @@ def _run(cmd, env, cwd, stages=1):
 NODE_CLASS_MAPPINGS = {
     "KomfyLTX25MLX": KomfyLTX25MLX,
     "KomfyLTX25LayoutMLX": KomfyLTX25LayoutMLX,
+    "KomfyGenjutsuSource": KomfyGenjutsuSource,
+    "KomfyGenjutsuMLX": KomfyGenjutsuMLX,
     "KomfyLTX25UpscaleMLX": KomfyLTX25UpscaleMLX,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
     "KomfyLTX25MLX": "LTX 2.5 (MLX) · Komfy",
     "KomfyLTX25LayoutMLX": "LTX 2.5 Layout to Render (MLX) · Komfy",
+    "KomfyGenjutsuSource": "Genjutsu source · Komfy",
+    "KomfyGenjutsuMLX": "Genjutsu: replace a person (LTX 2.5, MLX) · Komfy",
     "KomfyLTX25UpscaleMLX": "LTX 2.5 video upscale x2 (MLX) · Komfy",
 }

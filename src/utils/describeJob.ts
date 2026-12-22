@@ -28,7 +28,7 @@ export interface JobLora {
 }
 
 /** How an LTX 2.5 render samples (no steps/CFG in its graph: fixed plans). */
-export type LtxPlan = 'distilled' | 'references' | 'voice' | 'layout' | 'upscale';
+export type LtxPlan = 'distilled' | 'references' | 'voice' | 'layout' | 'genjutsu' | 'upscale';
 
 /** Clip settings of an LTX 2.5 render. */
 export interface JobVideo {
@@ -65,6 +65,7 @@ export interface JobSummary {
 /** The komfy-ltx-mlx nodes (server/komfy-ltx-mlx/__init__.py). */
 const LTX_RENDER = 'KomfyLTX25MLX';
 const LTX_LAYOUT = 'KomfyLTX25LayoutMLX';
+const LTX_GENJUTSU = 'KomfyGenjutsuMLX';
 const LTX_UPSCALE = 'KomfyLTX25UpscaleMLX';
 /** The nodes' "no LoRA" value. */
 const NO_LORA = 'None';
@@ -210,6 +211,8 @@ function describeLtx(graph: PromptGraph, ltx: PromptNode[], summary: JobSummary)
 
   if (first.class_type === LTX_LAYOUT) {
     summary.plan = 'layout';
+  } else if (first.class_type === LTX_GENJUTSU) {
+    summary.plan = 'genjutsu';
   } else if (first.class_type === LTX_UPSCALE) {
     summary.plan = 'upscale';
   } else {
@@ -247,7 +250,7 @@ export function describeJob(graph: PromptGraph): JobSummary {
   const summary: JobSummary = { loras: [], nodeCount: Object.keys(graph).length };
   const nodes = Object.values(graph) as PromptNode[];
 
-  const ltx = nodes.filter((n) => [LTX_RENDER, LTX_LAYOUT, LTX_UPSCALE].includes(n.class_type));
+  const ltx = nodes.filter((n) => [LTX_RENDER, LTX_LAYOUT, LTX_GENJUTSU, LTX_UPSCALE].includes(n.class_type));
   if (ltx.length > 0) {
     describeLtx(graph, ltx, summary);
     return summary;

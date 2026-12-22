@@ -52,6 +52,66 @@ exports[`fibo2-zone patches every field onto its node 1`] = `
 }
 `;
 
+exports[`genjutsu patches every field onto its node 1`] = `
+{
+  "+ komfy_lora_imageLoras_1": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "lora_name": "krea2/krea2_identity_edit_v2.safetensors",
+      "model": [
+        "1",
+        0,
+      ],
+      "strength_model": 1,
+    },
+  },
+  "+ komfy_lora_imageLoras_2": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "lora_name": "test/detail.safetensors",
+      "model": [
+        "komfy_lora_imageLoras_1",
+        0,
+      ],
+      "strength_model": 0.75,
+    },
+  },
+  "- 15": "LoadImage",
+  "- 40": "VAEEncode",
+  "- 41": "Krea2EditModelPatch",
+  "- 42": "Krea2EditGroundedEncode",
+  "- 43": "Krea2EditGroundedEncode",
+  "- 44": "KSampler",
+  "- 45": "VAEDecode",
+  "- 50": "LoadImage",
+  "- 51": "ImageScale",
+  "10.image_b": "<removed>",
+  "10.prompt": "instruction from the test",
+  "11.image_b": "<removed>",
+  "12.seed": 123456789,
+  "24.images": [
+    "13",
+    0,
+  ],
+  "30.file": "video.mp4",
+  "31.duration": 7.5,
+  "31.start": 1800,
+  "33.lora_name": "test/detail.safetensors",
+  "33.lora_strength": 0.75,
+  "33.prompt": "prompt from the test",
+  "33.reference": [
+    "13",
+    0,
+  ],
+  "33.seed": 123456789,
+  "9.model": [
+    "komfy_lora_imageLoras_2",
+    0,
+  ],
+  "9.source_image_b": "<removed>",
+}
+`;
+
 exports[`inpaint-draw patches every field onto its node 1`] = `
 {
   "+ komfy_lora_loras_1": {

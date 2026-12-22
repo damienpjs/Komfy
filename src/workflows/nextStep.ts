@@ -49,7 +49,9 @@ export function mediaRef(image: GalleryImage): string {
 }
 
 /** Node classes whose recipe gives the upscale its prompt, LoRA and seed. */
-const LTX_NODES = new Set(['KomfyLTX25MLX', 'KomfyLTX25LayoutMLX', 'KomfyLTX25UpscaleMLX']);
+const LTX_NODES = new Set([
+  'KomfyLTX25MLX', 'KomfyLTX25LayoutMLX', 'KomfyGenjutsuMLX', 'KomfyLTX25UpscaleMLX',
+]);
 
 /** A generated voice (an mp4 of the speech): it becomes a talking video. */
 const VOICE_NODES = new Set(['KomfyVoxCPM']);
@@ -160,6 +162,7 @@ export function nextStepTargets(image: GalleryImage, recipe: PromptGraph | null)
   return [
     { manifestId: 'ltx25-upscale', label: 'viewer.useUpscale', values, seeds },
     { manifestId: 'ltx25-cast-upscale', label: 'viewer.useCastUpscale', values: cast, seeds },
+    { manifestId: 'genjutsu', label: 'viewer.useGenjutsu', values: { video: ref } },
     extractAmbience,
     replaceWithAmbience,
     sayWithAmbience,

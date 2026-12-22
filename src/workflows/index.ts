@@ -5,6 +5,7 @@ import { audioNormalize } from './audio-normalize';
 import { faceComposite } from './face-composite';
 import { fibo2Edit } from './fibo2-edit';
 import { fibo2Zone } from './fibo2-zone';
+import { genjutsu } from './genjutsu';
 import { inpaintDraw } from './inpaint-draw';
 import { krea2AnypaintInpaint } from './krea2-anypaint-inpaint';
 import { krea2Depth } from './krea2-depth';
@@ -38,6 +39,7 @@ export const workflows: WorkflowManifest[] = [
   ltx25A2v,
   ltx25Flf,
   ltx25Layout,
+  genjutsu,
   voxcpmVoice,
   soundEffect,
   voiceIsolate,
