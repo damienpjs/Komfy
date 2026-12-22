@@ -29,8 +29,9 @@ audio muxed back, and returns the clip as VIDEO (one upscale per character
 LoRA, then komfy-faces' KomfyFaceComposite). `KomfyLTX25LayoutMLX` guides
 both stages with a layout clip and an appearance reference. `KomfyGenjutsuSource`
 and `KomfyGenjutsuMLX` replace a person in a clip with the same adapter, the
-clip's own depth being the layout (people.py finds and follows the person). All
-embed the API graph in the mp4's `prompt` tag.
+clip's own depth being the layout (people.py finds and follows the person);
+`KomfyClipFrame` hands over the frame they start from, to edit it by hand. All
+renders embed the API graph in the mp4's `prompt` tag.
 
 Character references (optional `ref_1`..`ref_3`): the photos are laid out on
 a reference sheet (reference_sheet.py), looped into a static video at the
@@ -1032,6 +1033,7 @@ QUOTED_RE = re.compile(r'"[^"]{2,}"|“[^”]{2,}”|«[^»]{2,}»')
 SET_SOURCE = "source"
 SET_RESTYLE = "restyle"
 SET_NEW = "new"
+FRAME_PIXELS = 1024 * 1024
 
 
 def _ffmpeg(env):
@@ -1214,6 +1216,49 @@ class KomfyGenjutsuSource:
                 "fps": frame_rate, "audio": audio, "speech": speech, "detector": detector}
         images = torch.from_numpy(frames.astype(np.float32) / 255.0)
         return (shot, images, images[:1], w, h)
+
+
+class KomfyClipFrame:
+    """The image KomfyGenjutsuSource starts from, whole and up to 1 MP, to be
+    edited by hand. Same seek and same resampling: it is the very same frame."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "video": ("VIDEO",),
+            "start": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 3600.0, "step": 0.1}),
+            "frame_rate": ("INT", {"default": 24, "min": 8, "max": 30}),
+        }}
+
+    RETURN_TYPES = ("IMAGE",)
+    FUNCTION = "extract"
+    CATEGORY = "Komfy/LTX MLX"
+
+    @classmethod
+    def IS_CHANGED(cls, **_):
+        """Always run: from the cache, ComfyUI would name the file saved the
+        first time, which may have been moved or deleted since."""
+        return float("nan")
+
+    def extract(self, video, start, frame_rate):
+        import torch
+
+        env = _child_env()
+        # An image edit costs its pixels: a 4K frame would not fit.
+        fit = f"min(1,sqrt({FRAME_PIXELS}/(iw*ih)))"
+        with tempfile.TemporaryDirectory(prefix="komfy-frame-", dir=folder_paths.get_temp_directory()) as folder:
+            png = os.path.join(folder, "frame.png")
+            res = subprocess.run(
+                [_ffmpeg(env), "-v", "error", "-ss", f"{start:g}", "-i", _video_source(video, folder),
+                 "-map", "0:v:0", "-vf", f"fps={frame_rate},scale='trunc(iw*{fit})':'trunc(ih*{fit})':flags=lanczos",
+                 "-frames:v", "1", png], capture_output=True, text=True, env=env)
+            if res.returncode != 0:
+                raise RuntimeError("Could not read the clip:\n" + res.stderr[-800:])
+            if not os.path.isfile(png):
+                raise ValueError(f"The clip has no image at {start:g} s")
+            with Image.open(png) as img:
+                frame = np.asarray(img.convert("RGB"), np.float32) / 255.0
+        return (torch.from_numpy(frame[None]),)
 
 
 class KomfyGenjutsuMLX:
@@ -1528,6 +1573,7 @@ NODE_CLASS_MAPPINGS = {
     "KomfyLTX25MLX": KomfyLTX25MLX,
     "KomfyLTX25LayoutMLX": KomfyLTX25LayoutMLX,
     "KomfyGenjutsuSource": KomfyGenjutsuSource,
+    "KomfyClipFrame": KomfyClipFrame,
     "KomfyGenjutsuMLX": KomfyGenjutsuMLX,
     "KomfyLTX25UpscaleMLX": KomfyLTX25UpscaleMLX,
 }
@@ -1535,6 +1581,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "KomfyLTX25MLX": "LTX 2.5 (MLX) · Komfy",
     "KomfyLTX25LayoutMLX": "LTX 2.5 Layout to Render (MLX) · Komfy",
     "KomfyGenjutsuSource": "Genjutsu source · Komfy",
+    "KomfyClipFrame": "Frame of a clip · Komfy",
     "KomfyGenjutsuMLX": "Genjutsu: replace a person (LTX 2.5, MLX) · Komfy",
     "KomfyLTX25UpscaleMLX": "LTX 2.5 video upscale x2 (MLX) · Komfy",
 }
