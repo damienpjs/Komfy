@@ -228,7 +228,8 @@ nothing below assumes a Mac.
    [separate MLX build and Layout adapter](./server/komfy-ltx-mlx/README.md#layout-to-render).
 
    **Genjutsu** (experimental) replaces a person in a video and keeps their
-   movements, on the original set, in another mood or in a new place. It needs
+   movements, on the original set, in another mood or in a new place. The first
+   frame is edited by the workflow, or provided ready-made. It needs
    the Layout to Render install, the KREA2 Edit and Depth Anything V2 nodes, and
    a [person detector](./server/komfy-ltx-mlx/README.md#genjutsu-replace-a-person-in-a-clip).
 

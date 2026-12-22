@@ -191,3 +191,36 @@ describe('two characters', () => {
     expect(validate(m, { ...values, second: 0, instruction2: '' })).toEqual({});
   });
 });
+
+describe('genjutsu from a first frame made elsewhere', () => {
+  const m = getWorkflow('genjutsu')!;
+  const values: FieldValues = { ...filledValues(m), firstFrame: 1, ownFrame: 'mine.png' };
+
+  it('films that image at the size of the clip, and loads no image model', () => {
+    // The other settings of the form stay set behind the switch.
+    for (const second of [0, 1]) {
+      const graph = patchGraph(m, { ...values, character: 1, second });
+      expect(Object.values(graph).map((n) => n.class_type).sort()).toEqual([
+        'DepthAnythingV2Preprocessor', 'ImageScale', 'KomfyGenjutsuMLX',
+        'KomfyGenjutsuSource', 'LoadImage', 'LoadVideo',
+      ]);
+      expect(graph['33'].inputs.reference).toEqual(['51', 0]);
+      expect(graph['51'].inputs).toMatchObject({ image: ['50', 0], width: ['31', 3], height: ['31', 4] });
+      expect(graph['50'].inputs.image).toBe('mine.png');
+      expect(graph['33'].inputs.seed).toBe(SEED);
+    }
+  });
+
+  it('remixes with that image', () => {
+    const out = matched(remix(m, values, workflows));
+    expect(out.manifestId).toBe('genjutsu');
+    expect(out.values).toMatchObject({ firstFrame: 1, ownFrame: 'mine.png', prompt: values.prompt });
+  });
+
+  it('asks for the image, not for a replacement instruction', () => {
+    const bare = { ...values, instruction: '', instruction2: '', second: 1 };
+    expect(validate(m, bare)).toEqual({});
+    expect(validate(m, { ...bare, ownFrame: '' })).toHaveProperty('ownFrame');
+    expect(validate(m, { ...bare, firstFrame: 0, second: 0 })).toHaveProperty('instruction');
+  });
+});

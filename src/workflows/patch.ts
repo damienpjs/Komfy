@@ -428,6 +428,9 @@ export function applySelectOption(
     // tile size, whose UltimateSDUpscale is gone in the "sans diffusion"
     // mode): the value is then moot — skip rather than throw.
     if (!graph[patch.target.nodeId]) continue;
+    // Same for a link to a node an earlier select dropped (genjutsu's second
+    // character, when the first frame is provided).
+    if (Array.isArray(patch.value) && !graph[patch.value[0]]) continue;
     applyPatch(graph, patch.target, patch.value);
   }
   // Mid-chain nodes toggled off: delete and short-circuit (CTRL+B).

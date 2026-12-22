@@ -83,6 +83,8 @@ exports[`genjutsu patches every field onto its node 1`] = `
   "- 43": "Krea2EditGroundedEncode",
   "- 44": "KSampler",
   "- 45": "VAEDecode",
+  "- 50": "LoadImage",
+  "- 51": "ImageScale",
   "10.image_b": "<removed>",
   "10.prompt": "instruction from the test",
   "11.image_b": "<removed>",

@@ -18,7 +18,8 @@
  * describes the place). Whisper adds the words of the source to the prompt.
  *
  * The edited still is saved too: it is ready minutes before the video, soon
- * enough to cancel a take whose character is wrong.
+ * enough to cancel a take whose character is wrong. Step 2 can also be skipped
+ * for a first frame made elsewhere, brought to the clip's size.
  *
  * Measured on a 64 GB M3 Max at 576x1024, 145 frames: about 3 min for the
  * still, 1 min for the depth, 16 min for the video. The lips keep the source's
@@ -29,7 +30,7 @@
 import type { PromptGraph } from '../api/types';
 import { krea2Edit } from './krea2-edit';
 import { loadImageNode } from './ltx25-shared';
-import type { ChainLorasField, SelectOption, WorkflowManifest } from './types';
+import type { ChainLorasField, SelectOption, ShowCondition, WorkflowManifest } from './types';
 
 const VIDEO = '30';
 const SOURCE = '31';
@@ -40,6 +41,10 @@ const EDIT_PATCH = '9';
 /** The second character's pass: encode, patch, instruction, empty, sample, decode. */
 const SECOND = { source: '40', patch: '41', prompt: '42', negative: '43', sampler: '44', decode: '45' };
 const STILL = '24';
+/** A first frame made elsewhere: load, then cover the clip's size. */
+const OWN = { image: '50', fitted: '51' };
+/** Everything the replacement needs, gone when the first frame is provided. */
+const REPLACEMENT = ['1', '3', '4', '5', '7', '8', EDIT_PATCH, '10', '11', '12', '13', PHOTO, STILL];
 
 const edit = krea2Edit.graph;
 const editLoras = krea2Edit.fields.find(
@@ -107,6 +112,18 @@ const graph: PromptGraph = {
     inputs: { images: BOTH_CHANGED, filename_prefix: 'komfy/genjutsu-still' },
     _meta: { title: 'Save the edited first frame' },
   },
+  [OWN.image]: loadImageNode('First frame made elsewhere'),
+  [OWN.fitted]: {
+    class_type: 'ImageScale',
+    inputs: {
+      image: [OWN.image, 0],
+      upscale_method: 'lanczos',
+      width: [SOURCE, 3],
+      height: [SOURCE, 4],
+      crop: 'center',
+    },
+    _meta: { title: "At the clip's size" },
+  },
   [DEPTH]: {
     class_type: 'DepthAnythingV2Preprocessor',
     inputs: { image: [SOURCE, 1], ckpt_name: 'depth_anything_v2_vitl.pth', resolution: 512 },
@@ -138,6 +155,9 @@ const option = (
   target: SelectOption['patches'][number]['target'],
   value: string | number,
 ): SelectOption => ({ label, patches: [{ target, value }] });
+
+/** The fields of the replacement, moot when the first frame is provided. */
+const REPLACED: ShowCondition = { key: 'firstFrame', equals: 0 };
 
 export const genjutsu: WorkflowManifest = {
   id: 'genjutsu',
@@ -188,6 +208,34 @@ export const genjutsu: WorkflowManifest = {
         option('3', source('person'), '3'),
       ],
     },
+    // Ahead of every field of the replacement, whose nodes it may drop.
+    {
+      kind: 'select',
+      key: 'firstFrame',
+      section: 'wf.genjutsu.sectionCharacter',
+      label: 'wf.genjutsu.firstFrame',
+      hint: 'wf.genjutsu.firstFrameHint',
+      defaultIndex: 0,
+      options: [
+        { label: 'wf.genjutsu.firstFrameEdit', patches: [], bypassNodes: Object.values(OWN) },
+        {
+          label: 'wf.genjutsu.firstFrameOwn',
+          patches: [{ target: render('reference'), value: [OWN.fitted, 0] }],
+          bypassNodes: [...REPLACEMENT, ...Object.values(SECOND)],
+        },
+      ],
+    },
+    {
+      kind: 'image',
+      key: 'ownFrame',
+      section: 'wf.genjutsu.sectionCharacter',
+      label: 'wf.genjutsu.ownFrame',
+      hint: 'wf.genjutsu.ownFrameHint',
+      target: { nodeId: OWN.image, input: 'image' },
+      showWhen: { key: 'firstFrame', equals: 1 },
+      required: true,
+      serverPick: true,
+    },
     // Ahead of the photo: without one it drops node 15, and the photo field
     // then skips its missing target (same as krea2-edit).
     {
@@ -196,6 +244,7 @@ export const genjutsu: WorkflowManifest = {
       section: 'wf.genjutsu.sectionCharacter',
       label: 'wf.genjutsu.character',
       defaultIndex: 0,
+      showWhen: REPLACED,
       options: [
         {
           ...option('wf.genjutsu.characterText', { nodeId: EDIT_PATCH, input: 'ref_position' }, 'aligned (trained)'),
@@ -211,7 +260,7 @@ export const genjutsu: WorkflowManifest = {
       label: 'wf.genjutsu.photo',
       hint: 'wf.genjutsu.photoHint',
       target: { nodeId: PHOTO, input: 'image' },
-      showWhen: { key: 'character', equals: 1 },
+      showWhen: [REPLACED, { key: 'character', equals: 1 }],
       required: true,
       serverPick: true,
     },
@@ -226,6 +275,7 @@ export const genjutsu: WorkflowManifest = {
       default: '',
       multiline: true,
       required: true,
+      showWhen: REPLACED,
     },
     {
       ...editLoras,
@@ -235,6 +285,7 @@ export const genjutsu: WorkflowManifest = {
       hint: 'wf.genjutsu.imageLorasHint',
       filter: 'krea',
       defaultStrength: 1.4,
+      showWhen: REPLACED,
     },
     // Ahead of the second pass's own fields, which skip their missing nodes.
     {
@@ -244,6 +295,7 @@ export const genjutsu: WorkflowManifest = {
       label: 'wf.genjutsu.second',
       hint: 'wf.genjutsu.secondHint',
       defaultIndex: 0,
+      showWhen: REPLACED,
       options: [
         {
           label: 'wf.genjutsu.secondNone',
@@ -273,7 +325,7 @@ export const genjutsu: WorkflowManifest = {
       default: '',
       multiline: true,
       required: true,
-      showWhen: { key: 'second', equals: 1 },
+      showWhen: [REPLACED, { key: 'second', equals: 1 }],
     },
     {
       ...editLoras,
@@ -284,7 +336,7 @@ export const genjutsu: WorkflowManifest = {
       modelTargets: [{ nodeId: SECOND.patch, input: 'model' }],
       filter: 'krea',
       defaultStrength: 1.4,
-      showWhen: { key: 'second', equals: 1 },
+      showWhen: [REPLACED, { key: 'second', equals: 1 }],
     },
     {
       kind: 'text',
@@ -376,6 +428,7 @@ export const genjutsu: WorkflowManifest = {
       remember: true,
       ggufLoader: true,
       variantSwitch: true,
+      showWhen: REPLACED,
     },
     {
       kind: 'model',

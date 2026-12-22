@@ -66,7 +66,9 @@ Named after the
 with LTX 2.5 in place of a paid video API. `KomfyGenjutsuSource` cuts and
 sizes the clip and follows the person; the app's graph then replaces them on
 the first frame (KREA2 Edit) and reads the clip's depth (Depth Anything V2);
-`KomfyGenjutsuMLX` films the edited still with that depth as the layout.
+`KomfyGenjutsuMLX` films the edited still with that depth as the layout. A
+first frame made elsewhere can replace the KREA2 step: same pose and framing
+as the clip at `start`.
 
 It needs the Layout to Render install above, and the
 `person_yolov8m-seg.pt` detector (with the `ultralytics` package) in
